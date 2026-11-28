@@ -13,14 +13,30 @@ const FALLBACK_MODEL = process.env.GROQ_CHAT_MODEL_FALLBACK || "qwen/qwen3.8-27b
 
 export async function POST(req: NextRequest) {
   try {
-    const { message, history, activeAgent, userProfile } = await req.json();
+    const { message, history, activeAgent, userProfile, transactions } = await req.json();
 
     if (!process.env.GROQ_API_KEY) {
       return NextResponse.json({ error: "GROQ_API_KEY is not configured on the server." }, { status: 500 });
     }
 
     const selectedAgent = AGENTS[activeAgent as keyof typeof AGENTS] || AGENTS.ORCHESTRATOR;
-    const contextStr = `User Profile: Name: ${userProfile?.full_name}, Tier: ${userProfile?.tier}, Salary: ${userProfile?.salary_aed} AED, Area: ${userProfile?.lifestyle_area}.`;
+    let txDigest = "No transactions logged yet.";
+    if (Array.isArray(transactions) && transactions.length > 0) {
+      const lines: string[] = [];
+      let total = 0;
+      const byCat: Record<string, number> = {};
+      for (const t of transactions.slice(0, 120)) {
+        const amt = Number(t?.amount) || 0;
+        total += amt;
+        const cat = String(t?.category || "Other");
+        byCat[cat] = (byCat[cat] || 0) + amt;
+        lines.push(`${String(t?.date || "").slice(0, 10)} | ${String(t?.merchant || "?").slice(0, 40)} | ${amt.toFixed(2)} AED | ${cat}`);
+      }
+      const topCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 6)
+        .map(([c, a]) => `${c}: ${a.toFixed(0)} AED`).join(", ");
+      txDigest = `The user has ${transactions.length} logged transactions (most recent ${Math.min(transactions.length, 120)} shown below), total logged spend ${total.toFixed(0)} AED. Top categories: ${topCats}.\nTransactions (date | merchant | amount | category):\n${lines.join("\n")}\nAnalyse this real spending when the user asks. Reference actual merchants, dates and amounts.`;
+    }
+    const contextStr = `User Profile: Name: ${userProfile?.full_name}, Tier: ${userProfile?.tier}, Salary: ${userProfile?.salary_aed} AED, Area: ${userProfile?.lifestyle_area}.\n\n${txDigest}`;
 
     const messages: any[] = [
       { role: "system", content: `${selectedAgent.systemPrompt}\nContext: ${contextStr}` },
