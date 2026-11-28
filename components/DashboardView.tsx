@@ -8,11 +8,36 @@ interface Profile {
   tier: string;
   habibi_score: number;
   rent_amount: number;
+  rent_cheques?: number;
+}
+
+// Signed-amount tolerant: credits are positive rows in a money-in category;
+// everything else counts as spend by absolute value either way.
+const CREDIT_CATEGORY = /salary|income|refund|deposit|credited/i;
+const isCredit = (t: any) => Number(t.amount) > 0 && CREDIT_CATEGORY.test(String(t.category || ""));
+
+function nextRent(rentAmount: number, cheques?: number): { main: string; sub: string } {
+  if (!rentAmount) return { main: "Not set", sub: "Add housing in onboarding" };
+  const n = cheques && cheques > 0 ? cheques : 1;
+  const step = 12 / n;
+  const now = new Date();
+  let due: Date | null = null;
+  for (let k = 0; k < n; k++) {
+    const d = new Date(now.getFullYear(), k * step, 1);
+    if (d.getTime() > now.getTime()) { due = d; break; }
+  }
+  if (!due) due = new Date(now.getFullYear() + 1, 0, 1);
+  const days = Math.ceil((due.getTime() - now.getTime()) / 86400000);
+  const per = Math.round(rentAmount / n).toLocaleString();
+  const dateStr = due.toLocaleDateString("en-AE", { day: "numeric", month: "short" });
+  return { main: `${days}d`, sub: `${dateStr} · AED ${per} cheque` };
 }
 
 export default function DashboardView({ profile, transactions }: { profile: Profile; transactions: any[] }) {
-  const totalSpend = transactions.reduce((acc, t) => acc + t.amount, 0);
-  const netFlow = profile.salary_aed - totalSpend;
+  const totalSpend = transactions.reduce((acc, t) => acc + (isCredit(t) ? 0 : Math.abs(Number(t.amount) || 0)), 0);
+  const creditTotal = transactions.reduce((acc, t) => acc + (isCredit(t) ? Number(t.amount) : 0), 0);
+  const netFlow = profile.salary_aed + creditTotal - totalSpend;
+  const rent = nextRent(profile.rent_amount, profile.rent_cheques);
 
   return (
     <div className="p-4 space-y-6 bg-black text-white max-w-md mx-auto min-h-screen">
@@ -58,7 +83,8 @@ export default function DashboardView({ profile, transactions }: { profile: Prof
           <Hourglass className="text-amber-500 h-6 w-6 shrink-0" />
           <div>
             <p className="text-[10px] text-zinc-500 uppercase font-semibold">Next Rent</p>
-            <p className="text-lg font-bold">Countdown</p>
+            <p className="text-lg font-bold">{rent.main}</p>
+            <p className="text-[10px] text-zinc-500">{rent.sub}</p>
           </div>
         </div>
       </div>
