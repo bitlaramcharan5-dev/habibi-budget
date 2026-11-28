@@ -11,6 +11,11 @@ export const demoStore = {
   enableDemo() {
     window.localStorage.setItem(DEMO_KEY, "1");
   },
+  clearDemo() {
+    window.localStorage.removeItem(DEMO_KEY);
+    window.localStorage.removeItem(PROFILE_KEY);
+    window.localStorage.removeItem(TXS_KEY);
+  },
   loadProfile(): any | null {
     try {
       const raw = window.localStorage.getItem(PROFILE_KEY);
