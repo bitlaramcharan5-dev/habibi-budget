@@ -32,9 +32,23 @@ export async function POST(req: NextRequest) {
         byCat[cat] = (byCat[cat] || 0) + amt;
         lines.push(`${String(t?.date || "").slice(0, 10)} | ${String(t?.merchant || "?").slice(0, 40)} | ${amt.toFixed(2)} AED | ${cat}`);
       }
+      let spend30 = 0;
+      const byCat30: Record<string, number> = {};
+      const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+      for (const t of transactions) {
+        const amt = Number(t?.amount) || 0;
+        const dtime = Date.parse(String(t?.date || ""));
+        if (amt < 0 && !isNaN(dtime) && dtime >= cutoff) {
+          spend30 += -amt;
+          const c30 = String(t?.category || "Other");
+          byCat30[c30] = (byCat30[c30] || 0) + (-amt);
+        }
+      }
+      const topCats30 = Object.entries(byCat30).sort((a, b) => b[1] - a[1]).slice(0, 3)
+        .map(([c, a]) => `${c}: ${a.toFixed(0)} AED`).join(", ") || "none";
       const topCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 6)
         .map(([c, a]) => `${c}: ${a.toFixed(0)} AED`).join(", ");
-      txDigest = `The user has ${transactions.length} logged transactions (most recent ${Math.min(transactions.length, 120)} shown below), total logged spend ${total.toFixed(0)} AED. Top categories: ${topCats}.\nTransactions (date | merchant | amount | category):\n${lines.join("\n")}\nAnalyse this real spending when the user asks. Reference actual merchants, dates and amounts.`;
+      txDigest = `The user has ${transactions.length} logged transactions (most recent ${Math.min(transactions.length, 120)} shown below), total logged spend ${total.toFixed(0)} AED. LAST 30 DAYS SPEND: ${spend30.toFixed(0)} AED (top: ${topCats30}). Top categories overall: ${topCats}.\nTransactions (date | merchant | amount | category):\n${lines.join("\n")}\nAnalyse this real spending when the user asks. Reference actual merchants, dates and amounts.`;
     }
     const contextStr = `User Profile: Name: ${userProfile?.full_name}, Tier: ${userProfile?.tier}, Salary: ${userProfile?.salary_aed} AED/month, Area: ${userProfile?.lifestyle_area}, Annual Rent: ${userProfile?.annual_rent ?? userProfile?.rent_amount ?? "unknown"} AED paid in ${userProfile?.cheques ?? userProfile?.rent_cheques ?? "?"} cheques, Remittance Target: ${userProfile?.remittance_target ?? "none"} AED/month.\n\n${txDigest}`;
 
