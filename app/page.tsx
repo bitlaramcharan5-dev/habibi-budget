@@ -118,6 +118,33 @@ export default function Home() {
     }
   };
 
+  const handleEditTransaction = async (index: number, tx: any) => {
+    const clean = { merchant: String(tx.merchant), amount: tx.amount, category: String(tx.category || "Other"), date: String(tx.date) };
+    const prev = transactions[index];
+    const next = transactions.map((t, i) => (i === index ? { ...t, ...clean } : t));
+    if (demoMode) {
+      demoStore.saveTransactions(next);
+      setTransactions(next);
+    } else if (prev && prev.id) {
+      await supabase.from("transactions").update(clean).eq("id", prev.id);
+      setTransactions(next);
+    } else {
+      setTransactions(next);
+    }
+  };
+
+  const handleSignOut = async () => {
+    if (isSupabaseConfigured) {
+      await supabase.auth.signOut();
+    }
+    demoStore.clearDemo();
+    setDemoMode(false);
+    setProfile(null);
+    setTransactions([]);
+    setUserId(null);
+    setNeedsAuth(true);
+  };
+
   const handleDeleteTransaction = async (index: number) => {
     const tx = transactions[index];
     const next = transactions.filter((_, i) => i !== index);
@@ -151,11 +178,17 @@ export default function Home() {
 
   return (
     <div className="flex flex-col h-screen bg-[#050505] text-white justify-between max-w-md mx-auto">
+      <button
+        onClick={handleSignOut}
+        className="fixed top-3 right-3 z-50 text-[10px] text-zinc-500 hover:text-zinc-200 glass px-2.5 py-1 rounded-full font-bold transition"
+      >
+        Sign out
+      </button>
       {/* Scrollable View Area */}
       <div className="flex-1 overflow-y-auto pb-20">
         {activeTab === "oasis" && <DashboardView profile={profile} transactions={transactions} />}
         {activeTab === "majlis" && <ChatHubView userProfile={profile} />}
-        {activeTab === "ledger" && <LedgerView onImportComplete={handleImportComplete} transactions={transactions} onAdd={handleAddTransaction} onDelete={handleDeleteTransaction} />}
+        {activeTab === "ledger" && <LedgerView onImportComplete={handleImportComplete} transactions={transactions} onAdd={handleAddTransaction} onDelete={handleDeleteTransaction} onEdit={handleEditTransaction} />}
         {activeTab === "wealth" && <WealthWallView userProfile={profile} />}
       </div>
 
