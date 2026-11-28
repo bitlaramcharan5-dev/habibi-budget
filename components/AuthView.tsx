@@ -19,7 +19,7 @@ export default function AuthView({ onDemo }: { onDemo: () => void }) {
 
       <div className="text-center space-y-3 fade-up relative">
         <div className="mx-auto w-20 h-20 rounded-3xl gold-ring glow-gold flex items-center justify-center">
-          <p className="text-4xl">🌴</p>
+          <img src="/logo.png" alt="Habibi Budget" className="w-12 h-12 rounded-xl" />
         </div>
         <h1 className="font-display text-4xl font-bold tracking-tight shimmer-text pt-2">Habibi Budget</h1>
         <p className="text-xs text-zinc-400 tracking-wide">Track spending. Get roasted. Build wealth. Yalla.</p>

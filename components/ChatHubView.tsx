@@ -142,7 +142,7 @@ export default function ChatHubView({ userProfile }: { userProfile: UserProfile 
         {messages.length === 0 && (
           <div className="text-center mt-24 px-8 fade-up">
             <div className="mx-auto w-16 h-16 rounded-3xl gold-ring glow-gold flex items-center justify-center">
-              <p className="text-3xl">🌴</p>
+              <img src="/logo.png" alt="Habibi" className="w-9 h-9 rounded-lg" />
             </div>
             <p className="font-display text-lg font-bold gold-text mt-4">Ahlan, Habibi</p>
             <p className="text-xs text-zinc-500 mt-2 leading-relaxed">Ask me anything about your finances. Choose an agent above, or flip the Savage Mode switch to get roasted.</p>
