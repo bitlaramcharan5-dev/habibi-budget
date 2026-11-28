@@ -84,7 +84,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
 
       if (pending?.ext === "pdf" && pending.buffer) {
         try {
-          content = await extractPdfText(pending.buffer, pdfPassword);
+          content = await extractPdfText(pending.buffer.slice(0), pdfPassword);
         } catch (err: any) {
           const msg = String(err?.message || err);
           if (/password/i.test(msg)) {
@@ -118,7 +118,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          fileContent: content.slice(0, 15000),
+          fileContent: content.slice(0, 30000),
           fileType,
           pdfPassword: null // decryption already happened client-side; never sent anywhere
         }),
