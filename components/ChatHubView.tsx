@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { AGENTS, UserProfile } from "@/lib/agents";
 import { Send, Sparkles, Flame } from "lucide-react";
 import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 const mdComponents = {
   p: ({ children }: any) => <p className="mb-2 last:mb-0">{children}</p>,
@@ -161,7 +162,7 @@ export default function ChatHubView({ userProfile }: { userProfile: UserProfile 
                   ? "bg-rose-950/40 text-rose-100 rounded-bl-lg border border-rose-500/20"
                   : "glass text-zinc-100 rounded-bl-lg"
             }`}>
-              {m.sender === "user" ? m.text : <Markdown components={mdComponents}>{m.text}</Markdown>}
+              {m.sender === "user" ? m.text : <Markdown remarkPlugins={[remarkGfm]} components={mdComponents}>{m.text}</Markdown>}
             </div>
           </div>
         ))}
