@@ -3,6 +3,23 @@
 import { useState, useRef, useEffect } from "react";
 import { AGENTS, UserProfile } from "@/lib/agents";
 import { Send, Sparkles, Flame } from "lucide-react";
+import Markdown from "react-markdown";
+
+const mdComponents = {
+  p: ({ children }: any) => <p className="mb-2 last:mb-0">{children}</p>,
+  strong: ({ children }: any) => <strong className="font-bold text-white">{children}</strong>,
+  h1: ({ children }: any) => <p className="font-display font-bold text-base gold-text mt-3 mb-1">{children}</p>,
+  h2: ({ children }: any) => <p className="font-display font-bold text-base gold-text mt-3 mb-1">{children}</p>,
+  h3: ({ children }: any) => <p className="font-display font-bold text-sm gold-text mt-3 mb-1">{children}</p>,
+  ul: ({ children }: any) => <ul className="list-disc pl-4 mb-2 space-y-1">{children}</ul>,
+  ol: ({ children }: any) => <ol className="list-decimal pl-4 mb-2 space-y-1">{children}</ol>,
+  table: ({ children }: any) => <div className="overflow-x-auto my-2"><table className="w-full text-xs border-collapse">{children}</table></div>,
+  th: ({ children }: any) => <th className="border-b border-white/15 text-left py-1.5 pr-3 font-bold gold-text">{children}</th>,
+  td: ({ children }: any) => <td className="border-b border-white/[0.06] py-1.5 pr-3 align-top">{children}</td>,
+  code: ({ children }: any) => <code className="bg-white/10 rounded px-1 py-0.5 text-[11px]">{children}</code>,
+  blockquote: ({ children }: any) => <div className="border-l-2 border-[#d9b45b]/50 pl-3 my-2 text-zinc-300">{children}</div>,
+  hr: () => <div className="border-t border-white/10 my-3" />
+};
 
 interface ChatMessage {
   id: string;
@@ -144,7 +161,7 @@ export default function ChatHubView({ userProfile }: { userProfile: UserProfile 
                   ? "bg-rose-950/40 text-rose-100 rounded-bl-lg border border-rose-500/20"
                   : "glass text-zinc-100 rounded-bl-lg"
             }`}>
-              {m.text}
+              {m.sender === "user" ? m.text : <Markdown components={mdComponents}>{m.text}</Markdown>}
             </div>
           </div>
         ))}
