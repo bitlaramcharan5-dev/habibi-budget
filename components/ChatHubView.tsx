@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { AGENTS, UserProfile } from "@/lib/agents";
+import { supabase } from "@/lib/supabase";
 import { Send, Sparkles, Flame } from "lucide-react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -29,7 +30,7 @@ interface ChatMessage {
   agent?: keyof typeof AGENTS;
 }
 
-export default function ChatHubView({ userProfile, transactions }: { userProfile: UserProfile; transactions: any[] }) {
+export default function ChatHubView({ userProfile, transactions, userId, demoMode }: { userProfile: UserProfile; transactions: any[]; userId: string | null; demoMode: boolean }) {
   const [activeAgent, setActiveAgent] = useState<keyof typeof AGENTS>("ORCHESTRATOR");
   const [savageMode, setSavageMode] = useState(false);
   const [input, setInput] = useState("");
@@ -49,12 +50,43 @@ export default function ChatHubView({ userProfile, transactions }: { userProfile
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  // Chat memory: reload past messages (Cleo-style continuity)
+  useEffect(() => {
+    (async () => {
+      try {
+        if (demoMode) {
+          const raw = localStorage.getItem("habibi_chat");
+          if (raw) setMessages(JSON.parse(raw).slice(-50));
+          return;
+        }
+        if (!userId) return;
+        const { data } = await supabase.from("chat_messages").select("sender,agent,text").eq("user_id", userId).order("created_at", { ascending: true }).limit(100);
+        if (data && data.length) setMessages(data.map((r: any) => ({ id: Math.random().toString(), sender: r.sender, agent: r.agent, text: r.text })));
+      } catch (e) { /* table may not exist yet; chat still works */ }
+    })();
+  }, [userId, demoMode]);
+
+  const persistMessage = (msg: ChatMessage) => {
+    try {
+      if (demoMode) {
+        const raw = localStorage.getItem("habibi_chat");
+        const arr = raw ? JSON.parse(raw) : [];
+        arr.push(msg);
+        localStorage.setItem("habibi_chat", JSON.stringify(arr.slice(-100)));
+        return;
+      }
+      if (!userId) return;
+      supabase.from("chat_messages").insert({ user_id: userId, sender: msg.sender, agent: msg.agent || null, text: msg.text }).then(() => {});
+    } catch (e) { /* non-fatal */ }
+  };
+
   const handleSendMessage = async () => {
     if (!input.trim() || loading) return;
 
     const userMsgText = input;
     const userMsg: ChatMessage = { id: Math.random().toString(), sender: "user", text: userMsgText };
     setMessages(prev => [...prev, userMsg]);
+    persistMessage(userMsg);
     setInput("");
     setLoading(true);
 
@@ -79,9 +111,13 @@ export default function ChatHubView({ userProfile, transactions }: { userProfile
       const data = await res.json();
       const answeringAgent = savageMode ? "SAVAGE_HABIBI" : activeAgent;
       if (!res.ok || data.error) {
-        setMessages(prev => [...prev, { id: Math.random().toString(), sender: "ai", agent: answeringAgent, text: `Wallah something broke: ${data.error || "no reply from the agent"}. Try again in a moment.` }]);
+        const errMsg: ChatMessage = { id: Math.random().toString(), sender: "ai", agent: answeringAgent, text: `Wallah something broke: ${data.error || "no reply from the agent"}. Try again in a moment.` };
+        setMessages(prev => [...prev, errMsg]);
+        persistMessage(errMsg);
       } else if (data.reply) {
-        setMessages(prev => [...prev, { id: Math.random().toString(), sender: "ai", agent: answeringAgent, text: data.reply }]);
+        const aiMsg: ChatMessage = { id: Math.random().toString(), sender: "ai", agent: answeringAgent, text: data.reply };
+        setMessages(prev => [...prev, aiMsg]);
+        persistMessage(aiMsg);
 
         // Haptic feedback trigger on response
         if (typeof window !== "undefined" && window.navigator.vibrate) {
