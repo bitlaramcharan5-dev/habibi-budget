@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
       ${pdfPassword ? "Note: This content has been successfully decrypted using the provided file access key." : ""}
 
       Extract and return a raw JSON array containing transactions with these exact keys:
-      "merchant" (string), "amount" (number in AED), "category" (e.g., 'Salik', 'Talabat', 'DEWA', 'Rent', 'Remittance', 'BNPL', 'Groceries', 'Luxury'), and "date" (YYYY-MM-DD).
+      "merchant" (string), "amount" (signed number in AED: money LEAVING the account - purchases, debits, fees - is NEGATIVE; money COMING IN - salary credits, deposits, refunds - is POSITIVE), "category" (e.g., 'Salik', 'Talabat', 'DEWA', 'Rent', 'Remittance', 'BNPL', 'Groceries', 'Luxury'; use 'Salary' for salary/income credits), and "date" (YYYY-MM-DD).
       Do not output markdown code blocks, do not output any surrounding text. Return ONLY the valid JSON array.
     `;
 
