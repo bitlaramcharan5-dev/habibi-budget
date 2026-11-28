@@ -181,7 +181,7 @@ export default function Home() {
       {/* Scrollable View Area */}
       <div className="flex-1 overflow-y-auto pb-20">
         {activeTab === "oasis" && <DashboardView profile={profile} transactions={transactions} />}
-        {activeTab === "majlis" && <ChatHubView userProfile={profile} />}
+        {activeTab === "majlis" && <ChatHubView userProfile={profile} transactions={transactions} />}
         {activeTab === "ledger" && <LedgerView onImportComplete={handleImportComplete} transactions={transactions} onAdd={handleAddTransaction} onDelete={handleDeleteTransaction} onEdit={handleEditTransaction} />}
         {activeTab === "wealth" && <WealthWallView userProfile={profile} />}
       </div>
