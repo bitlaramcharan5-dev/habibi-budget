@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Upload, Lock, CheckCircle2, ClipboardPaste, Plus, Trash2 } from "lucide-react";
+import { Upload, Lock, CheckCircle2, ClipboardPaste, Plus, Trash2, Pencil } from "lucide-react";
 
 type PendingFile = {
   name: string;
@@ -10,7 +10,8 @@ type PendingFile = {
   text: string | null;
 };
 
-export default function LedgerView({ onImportComplete, transactions, onAdd, onDelete }: { onImportComplete: (txs: any[]) => void; transactions: any[]; onAdd: (tx: any) => void; onDelete: (index: number) => void }) {
+export default function LedgerView({ onImportComplete, transactions, onAdd, onDelete, onEdit }: { onImportComplete: (txs: any[]) => void; transactions: any[]; onAdd: (tx: any) => void; onDelete: (index: number) => void; onEdit: (index: number, tx: any) => void }) {
+  const [editIndex, setEditIndex] = useState<number | null>(null);
   const [mMerchant, setMMerchant] = useState("");
   const [mAmount, setMAmount] = useState("");
   const [mCategory, setMCategory] = useState("Food & Dining");
@@ -140,11 +141,27 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
 
   const CATEGORIES = ["Food & Dining", "Transport", "Groceries", "Rent", "Shopping", "Entertainment", "Bills", "Remittance", "Other"];
 
-  const addManual = () => {
+  const saveManual = () => {
     const amt = Number(mAmount);
     if (!mMerchant.trim() || !(amt > 0) || !mDate) return;
-    onAdd({ merchant: mMerchant.trim(), amount: amt, category: mCategory, date: mDate });
+    const tx = { merchant: mMerchant.trim(), amount: amt, category: mCategory, date: mDate };
+    if (editIndex !== null) {
+      onEdit(editIndex, tx);
+      setEditIndex(null);
+    } else {
+      onAdd(tx);
+    }
     setMMerchant(""); setMAmount("");
+  };
+
+  const startEdit = (i: number) => {
+    const t = transactions[i];
+    if (!t) return;
+    setMMerchant(String(t.merchant || ""));
+    setMAmount(String(t.amount ?? ""));
+    setMCategory(String(t.category || "Other"));
+    setMDate(String(t.date || new Date().toISOString().slice(0, 10)));
+    setEditIndex(i);
   };
 
   const ready = !!pending || !!fileText || !!pastedSms.trim();
@@ -177,7 +194,10 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
           className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2 text-xs outline-none focus:border-[#d9b45b]/50 text-zinc-300">
           {CATEGORIES.map(c => <option key={c} value={c} className="bg-zinc-900">{c}</option>)}
         </select>
-        <button onClick={addManual} className="w-full btn-gold py-2.5 rounded-xl text-xs font-bold">Add Transaction</button>
+        <button onClick={saveManual} className="w-full btn-gold py-2.5 rounded-xl text-xs font-bold">{editIndex !== null ? "Save Changes" : "Add Transaction"}</button>
+        {editIndex !== null && (
+          <button onClick={() => { setEditIndex(null); setMMerchant(""); setMAmount(""); }} className="w-full text-[10px] text-zinc-500 hover:text-zinc-300 transition">Cancel edit</button>
+        )}
       </div>
 
       {/* Transactions list */}
@@ -193,6 +213,9 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
                 </div>
                 <div className="flex items-center space-x-2 shrink-0">
                   <span className="text-xs font-bold gold-text">AED {Number(t.amount).toLocaleString()}</span>
+                  <button onClick={() => startEdit(i)} className="text-zinc-600 hover:text-[#e3c572] transition">
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
                   <button onClick={() => onDelete(i)} className="text-zinc-600 hover:text-rose-400 transition">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
