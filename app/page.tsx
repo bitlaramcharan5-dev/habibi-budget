@@ -1,0 +1,158 @@
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { demoStore } from "@/lib/storage";
+import AuthView from "@/components/AuthView";
+import OnboardingChat from "@/components/OnboardingChat";
+import DashboardView from "@/components/DashboardView";
+import ChatHubView from "@/components/ChatHubView";
+import LedgerView from "@/components/LedgerView";
+import WealthWallView from "@/components/WealthWallView";
+import { LayoutDashboard, MessageSquareCode, Receipt, Landmark } from "lucide-react";
+
+type ActiveTab = "oasis" | "majlis" | "ledger" | "wealth";
+
+export default function Home() {
+  const [loading, setLoading] = useState(true);
+  const [needsAuth, setNeedsAuth] = useState(false);
+  const [demoMode, setDemoMode] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [profile, setProfile] = useState<any>(null);
+  const [transactions, setTransactions] = useState<any[]>([]);
+  const [activeTab, setActiveTab] = useState<ActiveTab>("oasis");
+
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    if (!isSupabaseConfigured) {
+      if (demoStore.isDemo()) {
+        setDemoMode(true);
+        setProfile(demoStore.loadProfile());
+        setTransactions(demoStore.loadTransactions());
+      } else {
+        setNeedsAuth(true);
+      }
+      setLoading(false);
+      return;
+    }
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      setNeedsAuth(true);
+      setLoading(false);
+      return;
+    }
+    setNeedsAuth(false);
+    setUserId(user.id);
+    const { data: prof } = await supabase.from("profiles").select("*").eq("id", user.id).single();
+    if (prof) {
+      setProfile(prof);
+      const { data: txs } = await supabase.from("transactions").select("*").eq("user_id", user.id).order("date", { ascending: false });
+      if (txs) setTransactions(txs);
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    fetchData();
+    if (isSupabaseConfigured) {
+      const { data: { subscription } } = supabase.auth.onAuthStateChange(() => fetchData());
+      return () => subscription.unsubscribe();
+    }
+  }, [fetchData]);
+
+  const handleProfileComplete = async (profileData: any) => {
+    if (demoMode) {
+      demoStore.saveProfile(profileData);
+      setProfile(profileData);
+      return;
+    }
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      const row = { id: user.id, ...profileData };
+      await supabase.from("profiles").upsert(row);
+      setProfile(row);
+    }
+  };
+
+  const handleImportComplete = async (newTxs: any[]) => {
+    const clean = newTxs
+      .filter(t => t && t.merchant && typeof t.amount === "number" && t.date)
+      .map(t => ({ merchant: String(t.merchant), amount: t.amount, category: String(t.category || "Other"), date: String(t.date) }));
+    if (demoMode) {
+      const merged = [...clean, ...transactions];
+      demoStore.saveTransactions(merged);
+      setTransactions(merged);
+    } else if (userId && clean.length) {
+      const rows = clean.map(t => ({ ...t, user_id: userId }));
+      await supabase.from("transactions").insert(rows);
+      setTransactions(prev => [...rows, ...prev]);
+    } else {
+      setTransactions(prev => [...clean, ...prev]);
+    }
+    setActiveTab("oasis");
+  };
+
+  if (loading) {
+    return (
+      <div className="flex h-screen bg-black items-center justify-center text-white">
+        <span className="animate-spin h-6 w-6 border-2 border-emerald-500 border-t-transparent rounded-full" />
+      </div>
+    );
+  }
+
+  if (needsAuth && !demoMode) {
+    return <AuthView onDemo={() => { setNeedsAuth(false); setDemoMode(true); }} />;
+  }
+
+  // Reroute to onboarding if no profile data exists yet
+  if (!profile) {
+    return <OnboardingChat onComplete={handleProfileComplete} />;
+  }
+
+  return (
+    <div className="flex flex-col h-screen bg-black text-white justify-between max-w-md mx-auto">
+      {/* Scrollable View Area */}
+      <div className="flex-1 overflow-y-auto pb-20">
+        {activeTab === "oasis" && <DashboardView profile={profile} transactions={transactions} />}
+        {activeTab === "majlis" && <ChatHubView userProfile={profile} />}
+        {activeTab === "ledger" && <LedgerView onImportComplete={handleImportComplete} />}
+        {activeTab === "wealth" && <WealthWallView userProfile={profile} />}
+      </div>
+
+      {/* OLED Minimalist Bottom Navigation Bar */}
+      <nav className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-zinc-950 border-t border-zinc-900 py-3 px-6 flex justify-between items-center z-50">
+        <button
+          onClick={() => setActiveTab("oasis")}
+          className={`flex flex-col items-center space-y-1 ${activeTab === "oasis" ? "text-emerald-500" : "text-zinc-500"}`}
+        >
+          <LayoutDashboard className="h-5 w-5" />
+          <span className="text-[10px] font-bold uppercase">Oasis</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab("majlis")}
+          className={`flex flex-col items-center space-y-1 ${activeTab === "majlis" ? "text-emerald-500" : "text-zinc-500"}`}
+        >
+          <MessageSquareCode className="h-5 w-5" />
+          <span className="text-[10px] font-bold uppercase">Majlis</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab("ledger")}
+          className={`flex flex-col items-center space-y-1 ${activeTab === "ledger" ? "text-emerald-500" : "text-zinc-500"}`}
+        >
+          <Receipt className="h-5 w-5" />
+          <span className="text-[10px] font-bold uppercase">Ledger</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab("wealth")}
+          className={`flex flex-col items-center space-y-1 ${activeTab === "wealth" ? "text-emerald-500" : "text-zinc-500"}`}
+        >
+          <Landmark className="h-5 w-5" />
+          <span className="text-[10px] font-bold uppercase">Wealth</span>
+        </button>
+      </nav>
+    </div>
+  );
+}
