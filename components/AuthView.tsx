@@ -1,15 +1,40 @@
 "use client";
 
 import { useState } from "react";
-import { signInWithGoogle, isSupabaseConfigured } from "@/lib/supabase";
+import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { demoStore } from "@/lib/storage";
 
 export default function AuthView({ onDemo }: { onDemo: () => void }) {
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const handleGoogle = async () => {
-    const err = await signInWithGoogle();
-    if (err) setError(err.message);
+  const handleSubmit = async () => {
+    setError("");
+    const em = email.trim();
+    if (!em || !em.includes("@")) { setError("Enter a valid email address."); return; }
+    if (password.length < 6) { setError("Password must be at least 6 characters."); return; }
+    setLoading(true);
+    try {
+      if (mode === "signin") {
+        const { error: err } = await supabase.auth.signInWithPassword({ email: em, password });
+        if (err) setError(err.message === "Invalid login credentials" ? "Wrong email or password." : err.message);
+      } else {
+        const { data, error: err } = await supabase.auth.signUp({ email: em, password });
+        if (err) {
+          setError(err.message);
+        } else if (!data.session) {
+          setError("Account created. Ask the admin to enable instant sign-in, or check your email to confirm, then sign in.");
+        }
+        // when a session exists, onAuthStateChange in page.tsx takes over and onboarding begins
+      }
+    } catch (e: any) {
+      setError(e?.message || "Something went wrong. Try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -27,12 +52,38 @@ export default function AuthView({ onDemo }: { onDemo: () => void }) {
 
       <div className="w-full space-y-3 fade-up fade-up-2 relative mt-10">
         {isSupabaseConfigured ? (
-          <button
-            onClick={handleGoogle}
-            className="w-full btn-gold py-3.5 rounded-2xl text-sm font-bold"
-          >
-            Continue with Google
-          </button>
+          <>
+            <input
+              type="email"
+              placeholder="Email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full glass rounded-2xl px-4 py-3 text-sm focus:outline-none focus:border-[#d9b45b]/60 placeholder-zinc-600 transition"
+            />
+            <input
+              type="password"
+              placeholder="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") handleSubmit(); }}
+              className="w-full glass rounded-2xl px-4 py-3 text-sm focus:outline-none focus:border-[#d9b45b]/60 placeholder-zinc-600 transition"
+            />
+            <button
+              onClick={handleSubmit}
+              disabled={loading}
+              className="w-full btn-gold py-3.5 rounded-2xl text-sm font-bold flex items-center justify-center"
+            >
+              {loading ? (
+                <span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
+              ) : mode === "signin" ? "Sign In" : "Create Account"}
+            </button>
+            <button
+              onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setError(""); }}
+              className="w-full text-[11px] text-zinc-500 hover:text-zinc-300 transition"
+            >
+              {mode === "signin" ? "New here? Create an account" : "Already have an account? Sign in"}
+            </button>
+          </>
         ) : (
           <>
             <div className="glass rounded-2xl p-3.5 text-[11px] text-amber-200/90">
