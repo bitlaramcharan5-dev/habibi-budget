@@ -92,6 +92,34 @@ export default function Home() {
     setActiveTab("oasis");
   };
 
+  const handleAddTransaction = async (tx: any) => {
+    const clean = { merchant: String(tx.merchant), amount: tx.amount, category: String(tx.category || "Other"), date: String(tx.date) };
+    if (demoMode) {
+      const merged = [clean, ...transactions];
+      demoStore.saveTransactions(merged);
+      setTransactions(merged);
+    } else if (userId) {
+      const { data } = await supabase.from("transactions").insert({ ...clean, user_id: userId }).select();
+      if (data && data[0]) setTransactions(prev => [data[0], ...prev]);
+    } else {
+      setTransactions(prev => [clean, ...prev]);
+    }
+  };
+
+  const handleDeleteTransaction = async (index: number) => {
+    const tx = transactions[index];
+    const next = transactions.filter((_, i) => i !== index);
+    if (demoMode) {
+      demoStore.saveTransactions(next);
+      setTransactions(next);
+    } else if (tx && tx.id) {
+      await supabase.from("transactions").delete().eq("id", tx.id);
+      setTransactions(next);
+    } else {
+      setTransactions(next);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex h-screen bg-black items-center justify-center text-white">
@@ -115,7 +143,7 @@ export default function Home() {
       <div className="flex-1 overflow-y-auto pb-20">
         {activeTab === "oasis" && <DashboardView profile={profile} transactions={transactions} />}
         {activeTab === "majlis" && <ChatHubView userProfile={profile} />}
-        {activeTab === "ledger" && <LedgerView onImportComplete={handleImportComplete} />}
+        {activeTab === "ledger" && <LedgerView onImportComplete={handleImportComplete} transactions={transactions} onAdd={handleAddTransaction} onDelete={handleDeleteTransaction} />}
         {activeTab === "wealth" && <WealthWallView userProfile={profile} />}
       </div>
 
