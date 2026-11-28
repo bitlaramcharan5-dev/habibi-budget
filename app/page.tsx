@@ -9,7 +9,7 @@ import DashboardView from "@/components/DashboardView";
 import ChatHubView from "@/components/ChatHubView";
 import LedgerView from "@/components/LedgerView";
 import WealthWallView from "@/components/WealthWallView";
-import { LayoutDashboard, MessageSquareCode, Receipt, Landmark } from "lucide-react";
+import { LayoutDashboard, MessageSquareCode, Receipt, Landmark, LogOut } from "lucide-react";
 
 type ActiveTab = "oasis" | "majlis" | "ledger" | "wealth";
 
@@ -178,12 +178,6 @@ export default function Home() {
 
   return (
     <div className="flex flex-col h-screen bg-[#050505] text-white justify-between max-w-md mx-auto">
-      <button
-        onClick={handleSignOut}
-        className="fixed top-3 right-3 z-50 text-[10px] text-zinc-500 hover:text-zinc-200 glass px-2.5 py-1 rounded-full font-bold transition"
-      >
-        Sign out
-      </button>
       {/* Scrollable View Area */}
       <div className="flex-1 overflow-y-auto pb-20">
         {activeTab === "oasis" && <DashboardView profile={profile} transactions={transactions} />}
@@ -224,6 +218,14 @@ export default function Home() {
         >
           <Landmark className="h-5 w-5" />
           <span className="text-[10px] font-bold uppercase">Wealth</span>
+        </button>
+
+        <button
+          onClick={handleSignOut}
+          className="flex flex-col items-center space-y-1 text-zinc-600 hover:text-rose-400 transition"
+        >
+          <LogOut className="h-5 w-5" />
+          <span className="text-[10px] font-bold uppercase">Sign out</span>
         </button>
       </nav>
     </div>
