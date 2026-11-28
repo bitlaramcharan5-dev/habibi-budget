@@ -37,7 +37,13 @@ export default function Home() {
     }
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
-      setNeedsAuth(true);
+      if (demoStore.isDemo()) {
+        setDemoMode(true);
+        setProfile(demoStore.loadProfile());
+        setTransactions(demoStore.loadTransactions());
+      } else {
+        setNeedsAuth(true);
+      }
       setLoading(false);
       return;
     }
