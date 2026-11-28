@@ -17,6 +17,7 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [needsAuth, setNeedsAuth] = useState(false);
   const [demoMode, setDemoMode] = useState(false);
+  const [insight, setInsight] = useState("");
   const [userId, setUserId] = useState<string | null>(null);
   const [profile, setProfile] = useState<any>(null);
   const [transactions, setTransactions] = useState<any[]>([]);
@@ -57,6 +58,38 @@ export default function Home() {
     }
     setLoading(false);
   }, []);
+
+  // Cleo-style spending insight banner, refreshed when transactions change
+  useEffect(() => {
+    if (!profile || transactions.length === 0) return;
+    const total = transactions.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const key = `${transactions.length}-${Math.round(total)}`;
+    try {
+      const cached = JSON.parse(localStorage.getItem("habibi_insight") || "null");
+      if (cached && cached.key === key) { setInsight(cached.text); return; }
+    } catch (e) {}
+    (async () => {
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: "In ONE sentence (max 20 words), give me one sharp insight about my recent spending. Just the insight, no greeting, no preamble.",
+            history: [],
+            activeAgent: "ANALYST",
+            userProfile: profile,
+            transactions: transactions.slice(0, 120)
+          })
+        });
+        const data = await res.json();
+        if (data.reply) {
+          const text = data.reply.replace(/^[-*\s]+/, "").trim();
+          setInsight(text);
+          localStorage.setItem("habibi_insight", JSON.stringify({ key, text }));
+        }
+      } catch (e) {}
+    })();
+  }, [profile, transactions]);
 
   useEffect(() => {
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
@@ -180,8 +213,18 @@ export default function Home() {
     <div className="flex flex-col h-screen bg-[#050505] text-white justify-between max-w-md mx-auto">
       {/* Scrollable View Area */}
       <div className="flex-1 overflow-y-auto pb-20">
-        {activeTab === "oasis" && <DashboardView profile={profile} transactions={transactions} />}
-        {activeTab === "majlis" && <ChatHubView userProfile={profile} transactions={transactions} />}
+        {activeTab === "oasis" && (
+          <>
+            {insight && (
+              <div className="mx-4 mt-3 px-4 py-3 rounded-2xl glass border border-white/[0.08] flex items-start space-x-2">
+                <span className="gold-text text-sm">✦</span>
+                <p className="text-[12px] text-zinc-300 leading-snug"><span className="gold-text font-semibold">Insight: </span>{insight}</p>
+              </div>
+            )}
+            <DashboardView profile={profile} transactions={transactions} />
+          </>
+        )}
+        {activeTab === "majlis" && <ChatHubView userProfile={profile} transactions={transactions} userId={userId} demoMode={demoMode} />}
         {activeTab === "ledger" && <LedgerView onImportComplete={handleImportComplete} transactions={transactions} onAdd={handleAddTransaction} onDelete={handleDeleteTransaction} onEdit={handleEditTransaction} />}
         {activeTab === "wealth" && <WealthWallView userProfile={profile} />}
       </div>
