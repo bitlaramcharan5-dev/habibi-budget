@@ -9,16 +9,71 @@ function getGroq(): Groq {
 const PRIMARY_MODEL = process.env.GROQ_PARSE_MODEL || "qwen/qwen3.8-27b";
 const FALLBACK_MODEL = process.env.GROQ_PARSE_MODEL_FALLBACK || "openai/gpt-oss-120b";
 
+function validTx(o: any): boolean {
+  return o && typeof o.merchant === "string" && o.merchant.trim() !== "" &&
+    typeof o.amount === "number" && isFinite(o.amount) && !!o.date;
+}
+
+// Salvage individually-complete transaction objects from broken/truncated output.
+function salvageObjects(text: string): any[] {
+  const out: any[] = [];
+  const re = /\{[^{}]*\}/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    try {
+      const o = JSON.parse(m[0]);
+      if (validTx(o)) out.push(o);
+    } catch {}
+  }
+  return out;
+}
+
 function extractJsonArray(text: string): any[] {
   // Tolerate models that wrap output in markdown fences or add prose.
   const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
   const candidate = (fence ? fence[1] : text).trim();
   const start = candidate.indexOf("[");
   const end = candidate.lastIndexOf("]");
-  if (start === -1 || end === -1 || end <= start) throw new Error("No JSON array found in model output");
-  const parsed = JSON.parse(candidate.slice(start, end + 1));
-  if (!Array.isArray(parsed)) throw new Error("Model output is not an array");
-  return parsed;
+  if (start !== -1 && end > start) {
+    try {
+      const parsed = JSON.parse(candidate.slice(start, end + 1));
+      if (Array.isArray(parsed)) return parsed;
+    } catch {
+      // truncated or malformed array: fall through to salvage
+    }
+  }
+  const salvaged = salvageObjects(candidate);
+  if (salvaged.length > 0) return salvaged;
+  throw new Error("No JSON array found in model output");
+}
+
+// Split on line boundaries so a transaction row is never cut in half.
+function chunkContent(content: string, size: number): string[] {
+  const chunks: string[] = [];
+  let i = 0;
+  while (i < content.length) {
+    let end = Math.min(i + size, content.length);
+    if (end < content.length) {
+      const nl = content.lastIndexOf("\n", end);
+      if (nl > i + size / 2) end = nl;
+    }
+    chunks.push(content.slice(i, end));
+    i = end;
+  }
+  return chunks.filter(c => c.trim().length > 0);
+}
+
+async function callModel(model: string, system: string, user: string): Promise<string> {
+  const completion = await getGroq().chat.completions.create({
+    model,
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: user }
+    ],
+    temperature: 0.1,
+    max_tokens: 6000
+  });
+  return completion.choices[0]?.message?.content?.trim() || "";
 }
 
 export async function POST(req: NextRequest) {
@@ -34,37 +89,48 @@ export async function POST(req: NextRequest) {
 
     const prompt = `
       You are an expert UAE bank statement interpreter.
-      Analyze the parsed transactional content from a ${fileType} file.
+      Analyze the parsed transactional content from a ${fileType} file. It is one chunk of a larger statement; extract every transaction you can see in it.
       ${pdfPassword ? "Note: This content has been successfully decrypted using the provided file access key." : ""}
 
       Extract and return a raw JSON array containing transactions with these exact keys:
       "merchant" (string), "amount" (signed number in AED: money LEAVING the account - purchases, debits, fees - is NEGATIVE; money COMING IN - salary credits, deposits, refunds - is POSITIVE), "category" (e.g., 'Salik', 'Talabat', 'DEWA', 'Rent', 'Remittance', 'BNPL', 'Groceries', 'Luxury'; use 'Salary' for salary/income credits), and "date" (YYYY-MM-DD).
-      Do not output markdown code blocks, do not output any surrounding text. Return ONLY the valid JSON array.
+      Do not output markdown code blocks, do not output any surrounding text or reasoning. Return ONLY the valid JSON array. Keep "merchant" short (under 40 characters).
     `;
 
-    const messages: any[] = [
-      { role: "system", content: prompt },
-      { role: "user", content: fileContent }
-    ];
+    const chunks = chunkContent(fileContent, 3500);
+    const all: any[] = [];
+    let failures = 0;
 
-    let outputText = "";
-    try {
-      const completion = await getGroq().chat.completions.create({ model: PRIMARY_MODEL, messages, temperature: 0.1 });
-      outputText = completion.choices[0]?.message?.content?.trim() || "";
-    } catch (primaryErr: any) {
-      console.warn(`Primary model ${PRIMARY_MODEL} failed (${primaryErr?.message}); retrying with ${FALLBACK_MODEL}`);
-      const completion = await getGroq().chat.completions.create({ model: FALLBACK_MODEL, messages, temperature: 0.1 });
-      outputText = completion.choices[0]?.message?.content?.trim() || "";
+    for (const chunk of chunks) {
+      let done = false;
+      for (const model of [PRIMARY_MODEL, FALLBACK_MODEL]) {
+        try {
+          const out = await callModel(model, prompt, chunk);
+          const txs = extractJsonArray(out || "[]");
+          all.push(...txs.filter(validTx));
+          done = true;
+          break;
+        } catch (err: any) {
+          console.warn(`parse-statement chunk failed with ${model}: ${err?.message}`);
+        }
+      }
+      if (!done) failures++;
     }
 
-    let transactions: any[];
-    try {
-      transactions = extractJsonArray(outputText || "[]");
-    } catch (parseErr: any) {
-      return NextResponse.json({ error: `Could not read transactions from the AI output: ${parseErr.message}` }, { status: 502 });
+    // De-duplicate transactions seen at chunk boundaries.
+    const seen = new Set<string>();
+    const transactions = all.filter(t => {
+      const k = `${t.merchant}|${t.amount}|${t.date}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+
+    if (transactions.length === 0) {
+      return NextResponse.json({ error: "The AI could not read any transactions from that content. Try a different file or paste the raw text." }, { status: 502 });
     }
 
-    return NextResponse.json({ transactions });
+    return NextResponse.json({ transactions, chunks: chunks.length, failedChunks: failures });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
