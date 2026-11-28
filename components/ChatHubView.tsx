@@ -126,12 +126,12 @@ export default function ChatHubView({ userProfile }: { userProfile: UserProfile 
               onClick={() => setActiveAgent(key)}
               className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-full text-[11px] font-semibold whitespace-nowrap transition border ${
                 activeAgent === key
-                  ? "gold-ring gold-text"
+                  ? "gold-ring"
                   : "glass text-zinc-400 border-white/[0.07] hover:bg-white/[0.07]"
               }`}
             >
               <span>{AGENTS[key].icon}</span>
-              <span>{AGENTS[key].name}</span>
+              <span className={activeAgent === key ? "gold-text" : undefined}>{AGENTS[key].name}</span>
             </button>
           ))}
         </div>
