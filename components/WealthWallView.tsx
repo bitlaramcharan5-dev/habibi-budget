@@ -5,27 +5,27 @@ import { Landmark, TrendingUp, Gem, ShieldPlus } from "lucide-react";
 
 export default function WealthWallView({ userProfile }: { userProfile: UserProfile }) {
   return (
-    <div className="p-4 space-y-6 max-w-md mx-auto bg-black text-white min-h-screen">
-      <div>
-        <span className="text-xs text-zinc-500 uppercase font-bold tracking-widest">Al-Majd</span>
-        <h1 className="text-xl font-black">The Wealth Wall</h1>
+    <div className="p-4 space-y-5 max-w-md mx-auto bg-[#050505] text-white min-h-screen">
+      <div className="fade-up">
+        <span className="text-[11px] text-zinc-500 uppercase font-semibold tracking-[0.25em]">Al-Majd</span>
+        <h1 className="font-display text-2xl font-bold tracking-tight">The Wealth Wall</h1>
       </div>
 
       {/* Gold Tracker Widget */}
-      <div className="bg-zinc-950 border border-zinc-900 rounded-3xl p-5 space-y-4">
+      <div className="gold-ring glow-gold rounded-[28px] p-5 space-y-4 fade-up fade-up-1">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2">
             <Gem className="text-yellow-500 h-5 w-5" />
             <span className="text-xs font-bold text-zinc-400">Dubai Gold Souk Ticker</span>
           </div>
-          <span className="text-[10px] bg-yellow-950 text-yellow-400 border border-yellow-800 px-2 py-0.5 rounded-full font-bold">24K Gold</span>
+          <span className="text-[10px] glass gold-text px-2.5 py-1 rounded-full font-bold">24K Gold</span>
         </div>
         <div className="flex justify-between items-end">
           <div>
-            <p className="text-2xl font-black tracking-tight">AED 312.45 <span className="text-xs text-zinc-500">/ gram</span></p>
+            <p className="font-display text-3xl font-bold tracking-tight gold-text">AED 312.45 <span className="text-xs text-zinc-500">/ gram</span></p>
             <p className="text-[10px] text-zinc-500 mt-1">Updates live via local physical Souk indexation</p>
           </div>
-          <div className="bg-emerald-950 px-2.5 py-1 rounded-lg text-xs font-bold text-emerald-400">
+          <div className="bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-1 rounded-xl text-xs font-bold text-emerald-400">
             +1.42% Today
           </div>
         </div>
@@ -33,22 +33,22 @@ export default function WealthWallView({ userProfile }: { userProfile: UserProfi
 
       {/* Saving Goals Trackers */}
       <div className="space-y-3">
-        <h3 className="text-xs font-bold uppercase tracking-widest text-zinc-500">Active Saving Sprints</h3>
-        <div className="bg-zinc-950 border border-zinc-900 p-5 rounded-2xl space-y-3">
+        <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-zinc-500">Active Saving Sprints</h3>
+        <div className="glass p-5 rounded-3xl space-y-3">
           <div className="flex justify-between text-xs">
             <span className="font-bold">Next Flight Home</span>
             <span className="text-zinc-500">AED 1,500 / AED 3,000</span>
           </div>
-          <div className="w-full bg-zinc-900 rounded-full h-2">
-            <div className="bg-emerald-500 h-2 rounded-full" style={{ width: "50%" }}></div>
+          <div className="w-full bg-white/[0.06] rounded-full h-1.5">
+            <div className="h-1.5 rounded-full bg-gradient-to-r from-[#f3dd9d] via-[#d9b45b] to-[#a9822f]" style={{ width: "50%" }}></div>
           </div>
         </div>
       </div>
 
       {/* Sheikh Investments Hub */}
       <div className="space-y-3">
-        <h3 className="text-xs font-bold uppercase tracking-widest text-zinc-500">Wealth Sheikh Suggestions</h3>
-        <div className="bg-zinc-950 border border-zinc-900 p-5 rounded-2xl space-y-4">
+        <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-zinc-500">Wealth Sheikh Suggestions</h3>
+        <div className="glass p-5 rounded-3xl space-y-4">
           <div className="flex items-start space-x-3">
             <TrendingUp className="text-emerald-500 h-5 w-5 mt-1 shrink-0" />
             <div>
@@ -56,7 +56,7 @@ export default function WealthWallView({ userProfile }: { userProfile: UserProfi
               <p className="text-[11px] text-zinc-400 mt-0.5">Automate small recurring transfers into local assets like Sarwa, or allocate directly into local DFM giants (DEWA, Salik) for quarterly dividend payouts.</p>
             </div>
           </div>
-          <div className="flex items-start space-x-3 border-t border-zinc-900 pt-3">
+          <div className="flex items-start space-x-3 border-t border-white/[0.07] pt-3">
             <ShieldPlus className="text-emerald-500 h-5 w-5 mt-1 shrink-0" />
             <div>
               <p className="text-xs font-bold">Inshallah Emergency Buffer</p>

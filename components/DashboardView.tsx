@@ -40,26 +40,26 @@ export default function DashboardView({ profile, transactions }: { profile: Prof
   const rent = nextRent(profile.rent_amount, profile.rent_cheques);
 
   return (
-    <div className="p-4 space-y-6 bg-black text-white max-w-md mx-auto min-h-screen">
-      <div className="flex justify-between items-center">
+    <div className="p-4 space-y-5 bg-[#050505] text-white max-w-md mx-auto min-h-screen">
+      <div className="flex justify-between items-center fade-up">
         <div>
-          <span className="text-xs text-zinc-500 uppercase tracking-widest font-bold">Salam,</span>
-          <h1 className="text-xl font-black">{profile.full_name}</h1>
+          <span className="text-[11px] text-zinc-500 uppercase tracking-[0.25em] font-semibold">Salam,</span>
+          <h1 className="font-display text-2xl font-bold tracking-tight">{profile.full_name}</h1>
         </div>
-        <span className="bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px] px-3 py-1 rounded-full font-bold">
+        <span className="glass gold-text text-[10px] px-3 py-1.5 rounded-full font-bold tracking-wider">
           {profile.tier} TIER
         </span>
       </div>
 
-      <div className="bg-zinc-950 border border-zinc-900 p-6 rounded-3xl space-y-2 relative overflow-hidden">
-        <div className="absolute top-0 right-0 p-4 opacity-5">
+      <div className="gold-ring glow-gold p-6 rounded-[28px] space-y-2 relative overflow-hidden fade-up fade-up-1">
+        <div className="absolute top-0 right-0 p-4 opacity-[0.06]">
           <TrendingUp className="w-24 h-24" />
         </div>
-        <p className="text-zinc-500 text-xs font-semibold uppercase tracking-wider">Net Cash Balance</p>
-        <h2 className="text-4xl font-black tracking-tight text-white">
+        <p className="text-zinc-500 text-[11px] font-semibold uppercase tracking-[0.2em]">Net Cash Balance</p>
+        <h2 className="font-display text-[42px] leading-none font-bold tracking-tight gold-text">
           AED {netFlow.toLocaleString()}
         </h2>
-        <div className="flex justify-between pt-4 border-t border-zinc-900 text-xs">
+        <div className="flex justify-between pt-4 mt-2 border-t border-white/[0.07] text-xs">
           <div>
             <p className="text-zinc-500">Income</p>
             <p className="font-bold text-emerald-400">AED {profile.salary_aed.toLocaleString()}</p>
@@ -71,35 +71,43 @@ export default function DashboardView({ profile, transactions }: { profile: Prof
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div className="bg-zinc-950 border border-zinc-900 p-4 rounded-2xl flex items-center space-x-3">
-          <Award className="text-emerald-500 h-6 w-6 shrink-0" />
+      <div className="grid grid-cols-2 gap-3 fade-up fade-up-2">
+        <div className="glass p-4 rounded-3xl flex items-center space-x-3">
+          <div className="w-9 h-9 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
+            <Award className="text-emerald-400 h-[18px] w-[18px]" />
+          </div>
           <div>
-            <p className="text-[10px] text-zinc-500 uppercase font-semibold">Habibi Score</p>
-            <p className="text-lg font-bold">{profile.habibi_score}/100</p>
+            <p className="text-[9px] text-zinc-500 uppercase font-semibold tracking-wider">Habibi Score</p>
+            <p className="font-display text-lg font-bold">{profile.habibi_score}<span className="text-zinc-600 text-xs">/100</span></p>
           </div>
         </div>
-        <div className="bg-zinc-950 border border-zinc-900 p-4 rounded-2xl flex items-center space-x-3">
-          <Hourglass className="text-amber-500 h-6 w-6 shrink-0" />
+        <div className="glass p-4 rounded-3xl flex items-center space-x-3">
+          <div className="w-9 h-9 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0">
+            <Hourglass className="text-amber-400 h-[18px] w-[18px]" />
+          </div>
           <div>
-            <p className="text-[10px] text-zinc-500 uppercase font-semibold">Next Rent</p>
-            <p className="text-lg font-bold">{rent.main}</p>
-            <p className="text-[10px] text-zinc-500">{rent.sub}</p>
+            <p className="text-[9px] text-zinc-500 uppercase font-semibold tracking-wider">Next Rent</p>
+            <p className="font-display text-lg font-bold">{rent.main}</p>
+            <p className="text-[9px] text-zinc-500">{rent.sub}</p>
           </div>
         </div>
       </div>
 
-      <div className="space-y-3">
-        <h3 className="text-sm font-bold uppercase tracking-widest text-zinc-500">Auto Stress Indicators</h3>
-        <div className="bg-zinc-950 border border-zinc-900 p-4 rounded-2xl flex items-center space-x-3">
+      <div className="space-y-3 fade-up fade-up-3">
+        <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-zinc-500">Auto Stress Indicators</h3>
+        <div className="glass p-4 rounded-3xl flex items-center space-x-3">
           {netFlow < profile.salary_aed * 0.2 ? (
             <>
-              <AlertTriangle className="text-rose-500 h-6 w-6" />
+              <div className="w-9 h-9 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center shrink-0">
+                <AlertTriangle className="text-rose-400 h-[18px] w-[18px]" />
+              </div>
               <p className="text-xs text-rose-300">Urgent: Net balance critical! Savage Habibi Mode enabled automatically.</p>
             </>
           ) : (
             <>
-              <ShieldCheck className="text-emerald-500 h-6 w-6" />
+              <div className="w-9 h-9 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
+                <ShieldCheck className="text-emerald-400 h-[18px] w-[18px]" />
+              </div>
               <p className="text-xs text-zinc-400">Secure: Cash reserves are within standard thresholds. Mashallah!</p>
             </>
           )}

@@ -2,12 +2,13 @@
 
 import { useState, useRef, useEffect } from "react";
 import { AGENTS, UserProfile } from "@/lib/agents";
-import { Send, Sparkles } from "lucide-react";
+import { Send, Sparkles, Flame } from "lucide-react";
 
 interface ChatMessage {
   id: string;
   sender: "ai" | "user";
   text: string;
+  agent?: keyof typeof AGENTS;
 }
 
 export default function ChatHubView({ userProfile }: { userProfile: UserProfile }) {
@@ -57,11 +58,12 @@ export default function ChatHubView({ userProfile }: { userProfile: UserProfile 
       });
 
       const data = await res.json();
+      const answeringAgent = savageMode ? "SAVAGE_HABIBI" : activeAgent;
       if (!res.ok || data.error) {
-        setMessages(prev => [...prev, { id: Math.random().toString(), sender: "ai", text: `Wallah something broke: ${data.error || "no reply from the agent"}. Try again in a moment.` }]);
+        setMessages(prev => [...prev, { id: Math.random().toString(), sender: "ai", agent: answeringAgent, text: `Wallah something broke: ${data.error || "no reply from the agent"}. Try again in a moment.` }]);
       } else if (data.reply) {
-        setMessages(prev => [...prev, { id: Math.random().toString(), sender: "ai", text: data.reply }]);
-        
+        setMessages(prev => [...prev, { id: Math.random().toString(), sender: "ai", agent: answeringAgent, text: data.reply }]);
+
         // Haptic feedback trigger on response
         if (typeof window !== "undefined" && window.navigator.vibrate) {
           window.navigator.vibrate(savageMode ? [150, 50, 150] : 100);
@@ -75,35 +77,39 @@ export default function ChatHubView({ userProfile }: { userProfile: UserProfile 
   };
 
   return (
-    <div className={`flex flex-col h-[calc(100vh-80px)] transition-all duration-300 ${savageMode ? "bg-stone-950" : "bg-black"}`}>
+    <div className={`flex flex-col h-[calc(100vh-80px)] transition-colors duration-500 ${savageMode ? "bg-[#120607]" : "bg-[#050505]"}`}>
       {/* Top Bar / Savage Toggle */}
-      <div className="p-4 border-b border-zinc-900 bg-zinc-950 flex justify-between items-center">
+      <div className="px-4 py-3 border-b border-white/[0.07] bg-black/40 backdrop-blur-xl flex justify-between items-center sticky top-0 z-10">
         <div className="flex items-center space-x-2">
-          <Sparkles className={savageMode ? "text-rose-500" : "text-emerald-500"} />
-          <span className="font-bold text-xs uppercase tracking-wider">The Majlis</span>
+          {savageMode ? <Flame className="text-rose-500 h-4 w-4" /> : <Sparkles className="gold-text h-4 w-4" />}
+          <span className={`font-display font-bold text-xs uppercase tracking-[0.2em] ${savageMode ? "text-rose-400" : "gold-text"}`}>The Majlis</span>
         </div>
-        <div className="flex items-center space-x-2 bg-zinc-900 px-3 py-1.5 rounded-full border border-zinc-800">
-          <span className="text-[10px] font-bold text-rose-500">SAVAGE MODE</span>
-          <input 
-            type="checkbox" 
-            checked={savageMode} 
-            onChange={() => setSavageMode(!savageMode)} 
-            className="w-4 h-4 accent-rose-500 cursor-pointer"
-          />
-        </div>
+        <button
+          onClick={() => setSavageMode(!savageMode)}
+          className={`flex items-center space-x-2 px-3 py-1.5 rounded-full border transition ${
+            savageMode
+              ? "bg-rose-500/15 border-rose-500/40"
+              : "glass border-white/10"
+          }`}
+        >
+          <span className={`text-[9px] font-bold tracking-wider ${savageMode ? "text-rose-400" : "text-zinc-500"}`}>SAVAGE MODE</span>
+          <span className={`w-8 h-4.5 h-[18px] rounded-full relative transition-colors ${savageMode ? "bg-rose-500" : "bg-zinc-700"}`}>
+            <span className={`absolute top-[2px] w-[14px] h-[14px] rounded-full bg-white transition-all ${savageMode ? "left-[18px]" : "left-[2px]"}`} />
+          </span>
+        </button>
       </div>
 
       {/* Specialty Agent Select Bar (Hidden in Savage Mode) */}
       {!savageMode && (
-        <div className="flex overflow-x-auto p-3 space-x-2 border-b border-zinc-900 bg-black no-scrollbar">
+        <div className="flex overflow-x-auto px-3 py-2.5 space-x-2 border-b border-white/[0.06] bg-black/20 no-scrollbar">
           {(Object.keys(AGENTS) as Array<keyof typeof AGENTS>).map(key => (
             <button
               key={key}
               onClick={() => setActiveAgent(key)}
-              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition border ${
-                activeAgent === key 
-                  ? "bg-emerald-950 text-emerald-400 border-emerald-800" 
-                  : "bg-zinc-900 text-zinc-400 border-zinc-800"
+              className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-full text-[11px] font-semibold whitespace-nowrap transition border ${
+                activeAgent === key
+                  ? "gold-ring gold-text"
+                  : "glass text-zinc-400 border-white/[0.07] hover:bg-white/[0.07]"
               }`}
             >
               <span>{AGENTS[key].icon}</span>
@@ -116,28 +122,41 @@ export default function ChatHubView({ userProfile }: { userProfile: UserProfile 
       {/* Messages Feed Area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.length === 0 && (
-          <div className="text-center text-zinc-600 mt-20 px-8">
-            <p className="text-xl">🌴</p>
-            <p className="text-xs mt-2 italic">Ask me anything about your finances, Habibi! Choose an agent or flip the "Savage Mode" switch to get roasted.</p>
+          <div className="text-center mt-24 px-8 fade-up">
+            <div className="mx-auto w-16 h-16 rounded-3xl gold-ring glow-gold flex items-center justify-center">
+              <p className="text-3xl">🌴</p>
+            </div>
+            <p className="font-display text-lg font-bold gold-text mt-4">Ahlan, Habibi</p>
+            <p className="text-xs text-zinc-500 mt-2 leading-relaxed">Ask me anything about your finances. Choose an agent above, or flip the Savage Mode switch to get roasted.</p>
           </div>
         )}
         {messages.map(m => (
-          <div key={m.id} className={`flex ${m.sender === "user" ? "justify-end" : "justify-start"}`}>
-            <div className={`p-4 rounded-2xl max-w-[85%] text-sm leading-relaxed ${
-              m.sender === "user" 
-                ? "bg-zinc-900 text-white rounded-tr-none border border-zinc-800" 
-                : savageMode 
-                  ? "bg-rose-950/40 text-rose-200 rounded-tl-none border border-rose-900/50" 
-                  : "bg-emerald-950/30 text-emerald-200 rounded-tl-none border border-emerald-900/30"
+          <div key={m.id} className={`flex items-end gap-2 fade-up ${m.sender === "user" ? "flex-row-reverse" : ""}`}>
+            {m.sender === "ai" && (
+              <div className={`w-7 h-7 rounded-xl flex items-center justify-center text-sm shrink-0 ${savageMode ? "bg-rose-500/15 border border-rose-500/30" : "gold-ring"}`}>
+                {m.agent ? AGENTS[m.agent].icon : "🌴"}
+              </div>
+            )}
+            <div className={`px-4 py-3 rounded-3xl max-w-[80%] text-sm leading-relaxed ${
+              m.sender === "user"
+                ? "btn-gold rounded-br-lg font-medium"
+                : savageMode
+                  ? "bg-rose-950/40 text-rose-100 rounded-bl-lg border border-rose-500/20"
+                  : "glass text-zinc-100 rounded-bl-lg"
             }`}>
               {m.text}
             </div>
           </div>
         ))}
         {loading && (
-          <div className="flex justify-start">
-            <div className="bg-zinc-900 p-4 rounded-2xl rounded-tl-none text-xs text-zinc-500 animate-pulse">
-              Habibi is thinking...
+          <div className="flex items-end gap-2">
+            <div className={`w-7 h-7 rounded-xl flex items-center justify-center text-sm ${savageMode ? "bg-rose-500/15 border border-rose-500/30" : "gold-ring"}`}>
+              {savageMode ? "🔥" : AGENTS[activeAgent].icon}
+            </div>
+            <div className="glass px-4 py-3.5 rounded-3xl rounded-bl-lg flex space-x-1.5">
+              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-zinc-400" />
+              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-zinc-400" />
+              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-zinc-400" />
             </div>
           </div>
         )}
@@ -145,7 +164,7 @@ export default function ChatHubView({ userProfile }: { userProfile: UserProfile 
       </div>
 
       {/* Fixed Chat Input Field */}
-      <div className="p-4 border-t border-zinc-900 bg-zinc-950">
+      <div className="p-4 border-t border-white/[0.07] bg-black/40 backdrop-blur-xl">
         <div className="flex items-center space-x-2">
           <input
             type="text"
@@ -153,13 +172,13 @@ export default function ChatHubView({ userProfile }: { userProfile: UserProfile 
             value={input}
             onChange={e => setInput(e.target.value)}
             onKeyDown={e => e.key === "Enter" && handleSendMessage()}
-            className="flex-1 bg-zinc-900 text-white placeholder-zinc-500 border border-zinc-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500"
+            className="flex-1 glass text-white placeholder-zinc-500 rounded-full px-5 py-3.5 text-sm focus:outline-none focus:border-[#d9b45b]/60 transition"
           />
-          <button 
-            onClick={handleSendMessage} 
-            className={`p-3 rounded-xl transition ${savageMode ? "bg-rose-600 hover:bg-rose-500" : "bg-emerald-600 hover:bg-emerald-500"}`}
+          <button
+            onClick={handleSendMessage}
+            className={`p-3.5 rounded-full transition ${savageMode ? "bg-rose-600 hover:bg-rose-500 shadow-[0_8px_24px_-8px_rgba(244,63,94,0.6)]" : "btn-gold"}`}
           >
-            <Send className="h-4 w-4 text-white" />
+            <Send className={`h-4 w-4 ${savageMode ? "text-white" : "text-[#171207]"}`} />
           </button>
         </div>
       </div>

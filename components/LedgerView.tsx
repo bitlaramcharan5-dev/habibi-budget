@@ -137,27 +137,32 @@ export default function LedgerView({ onImportComplete }: { onImportComplete: (tx
   const ready = !!pending || !!fileText || !!pastedSms.trim();
 
   return (
-    <div className="p-4 space-y-4 max-w-md mx-auto bg-black text-white">
-      <h2 className="text-lg font-bold">Import Statement Data</h2>
+    <div className="p-4 space-y-4 max-w-md mx-auto bg-[#050505] text-white">
+      <div>
+        <span className="text-[11px] text-zinc-500 uppercase font-semibold tracking-[0.25em]">Al-Daftari</span>
+        <h2 className="font-display text-xl font-bold tracking-tight">Import Statement Data</h2>
+      </div>
       <p className="text-xs text-zinc-400">
         Drop your monthly statement (.pdf, .csv, .xlsx) or paste SMS alerts below. Files are decrypted and read on your device; only the extracted text goes to the AI.
       </p>
 
-      <div className="border border-dashed border-zinc-800 rounded-2xl p-6 text-center hover:border-emerald-500 transition cursor-pointer relative">
+      <div className="glass border-dashed !border-white/[0.15] rounded-3xl p-8 text-center hover:border-[#d9b45b]/60 hover:bg-white/[0.05] transition cursor-pointer relative">
         <input
           type="file"
           accept=".pdf,.csv,.xlsx,.xls,.txt"
           onChange={handleFileChange}
           className="absolute inset-0 opacity-0 cursor-pointer"
         />
-        <Upload className="mx-auto h-8 w-8 text-zinc-500 mb-2" />
+        <div className="mx-auto w-12 h-12 rounded-2xl gold-ring flex items-center justify-center mb-3">
+          <Upload className="h-5 w-5 gold-text" />
+        </div>
         <span className="text-xs text-zinc-300 font-medium">
           {pending ? pending.name : "Select PDF, CSV or Excel document"}
         </span>
       </div>
 
       {isProtected && (
-        <div className="bg-zinc-950 border border-zinc-900 rounded-xl p-4 space-y-2">
+        <div className="glass rounded-2xl p-4 space-y-2.5">
           <div className="flex items-center space-x-2 text-xs text-amber-500 font-semibold">
             <Lock className="h-4 w-4" />
             <span>Document Decryption Check Required</span>
@@ -170,7 +175,7 @@ export default function LedgerView({ onImportComplete }: { onImportComplete: (tx
             placeholder="Statement Password"
             value={pdfPassword}
             onChange={(e) => setPdfPassword(e.target.value)}
-            className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-emerald-500"
+            className="w-full glass rounded-full px-4 py-2.5 text-xs focus:outline-none focus:border-[#d9b45b]/60 transition"
           />
         </div>
       )}
@@ -185,12 +190,12 @@ export default function LedgerView({ onImportComplete }: { onImportComplete: (tx
           onChange={(e) => setPastedSms(e.target.value)}
           placeholder={"e.g. AED 45.00 spent at %CARIBOU COFFEE DIFC on 12-11-2026...\nAED 320.00 spent at TALABAT on 13-11-2026..."}
           rows={4}
-          className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-emerald-500 placeholder-zinc-600"
+          className="w-full glass rounded-2xl px-4 py-3 text-xs focus:outline-none focus:border-[#d9b45b]/60 placeholder-zinc-600 transition"
         />
       </div>
 
       {error && (
-        <div className="bg-rose-950/40 border border-rose-900 rounded-xl p-3 text-[11px] text-rose-300">
+        <div className="bg-rose-500/10 border border-rose-500/25 rounded-2xl p-3 text-[11px] text-rose-300">
           {error}
         </div>
       )}
@@ -199,7 +204,7 @@ export default function LedgerView({ onImportComplete }: { onImportComplete: (tx
         <button
           onClick={processFile}
           disabled={loading}
-          className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:bg-zinc-800 disabled:text-zinc-500 py-3 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-2"
+          className="w-full btn-gold py-3.5 rounded-full text-xs font-bold flex items-center justify-center space-x-2"
         >
           {loading ? (
             <span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
