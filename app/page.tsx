@@ -110,7 +110,7 @@ export default function Home() {
   }
 
   return (
-    <div className="flex flex-col h-screen bg-black text-white justify-between max-w-md mx-auto">
+    <div className="flex flex-col h-screen bg-[#050505] text-white justify-between max-w-md mx-auto">
       {/* Scrollable View Area */}
       <div className="flex-1 overflow-y-auto pb-20">
         {activeTab === "oasis" && <DashboardView profile={profile} transactions={transactions} />}
@@ -120,10 +120,10 @@ export default function Home() {
       </div>
 
       {/* OLED Minimalist Bottom Navigation Bar */}
-      <nav className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-zinc-950 border-t border-zinc-900 py-3 px-6 flex justify-between items-center z-50">
+      <nav className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-black/60 backdrop-blur-xl border-t border-white/[0.08] py-3 px-6 flex justify-between items-center z-50">
         <button
           onClick={() => setActiveTab("oasis")}
-          className={`flex flex-col items-center space-y-1 ${activeTab === "oasis" ? "text-emerald-500" : "text-zinc-500"}`}
+          className={`flex flex-col items-center space-y-1 ${activeTab === "oasis" ? "text-[#e3c572]" : "text-zinc-600"}`}
         >
           <LayoutDashboard className="h-5 w-5" />
           <span className="text-[10px] font-bold uppercase">Oasis</span>
@@ -131,7 +131,7 @@ export default function Home() {
 
         <button
           onClick={() => setActiveTab("majlis")}
-          className={`flex flex-col items-center space-y-1 ${activeTab === "majlis" ? "text-emerald-500" : "text-zinc-500"}`}
+          className={`flex flex-col items-center space-y-1 ${activeTab === "majlis" ? "text-[#e3c572]" : "text-zinc-600"}`}
         >
           <MessageSquareCode className="h-5 w-5" />
           <span className="text-[10px] font-bold uppercase">Majlis</span>
@@ -139,7 +139,7 @@ export default function Home() {
 
         <button
           onClick={() => setActiveTab("ledger")}
-          className={`flex flex-col items-center space-y-1 ${activeTab === "ledger" ? "text-emerald-500" : "text-zinc-500"}`}
+          className={`flex flex-col items-center space-y-1 ${activeTab === "ledger" ? "text-[#e3c572]" : "text-zinc-600"}`}
         >
           <Receipt className="h-5 w-5" />
           <span className="text-[10px] font-bold uppercase">Ledger</span>
@@ -147,7 +147,7 @@ export default function Home() {
 
         <button
           onClick={() => setActiveTab("wealth")}
-          className={`flex flex-col items-center space-y-1 ${activeTab === "wealth" ? "text-emerald-500" : "text-zinc-500"}`}
+          className={`flex flex-col items-center space-y-1 ${activeTab === "wealth" ? "text-[#e3c572]" : "text-zinc-600"}`}
         >
           <Landmark className="h-5 w-5" />
           <span className="text-[10px] font-bold uppercase">Wealth</span>
