@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Upload, Lock, CheckCircle2, ClipboardPaste } from "lucide-react";
+import { Upload, Lock, CheckCircle2, ClipboardPaste, Plus, Trash2 } from "lucide-react";
 
 type PendingFile = {
   name: string;
@@ -10,7 +10,11 @@ type PendingFile = {
   text: string | null;
 };
 
-export default function LedgerView({ onImportComplete }: { onImportComplete: (txs: any[]) => void }) {
+export default function LedgerView({ onImportComplete, transactions, onAdd, onDelete }: { onImportComplete: (txs: any[]) => void; transactions: any[]; onAdd: (tx: any) => void; onDelete: (index: number) => void }) {
+  const [mMerchant, setMMerchant] = useState("");
+  const [mAmount, setMAmount] = useState("");
+  const [mCategory, setMCategory] = useState("Food & Dining");
+  const [mDate, setMDate] = useState(new Date().toISOString().slice(0, 10));
   const [fileText, setFileText] = useState("");
   const [fileType, setFileType] = useState("");
   const [pdfPassword, setPdfPassword] = useState("");
@@ -134,6 +138,15 @@ export default function LedgerView({ onImportComplete }: { onImportComplete: (tx
     }
   };
 
+  const CATEGORIES = ["Food & Dining", "Transport", "Groceries", "Rent", "Shopping", "Entertainment", "Bills", "Remittance", "Other"];
+
+  const addManual = () => {
+    const amt = Number(mAmount);
+    if (!mMerchant.trim() || !(amt > 0) || !mDate) return;
+    onAdd({ merchant: mMerchant.trim(), amount: amt, category: mCategory, date: mDate });
+    setMMerchant(""); setMAmount("");
+  };
+
   const ready = !!pending || !!fileText || !!pastedSms.trim();
 
   return (
@@ -145,6 +158,50 @@ export default function LedgerView({ onImportComplete }: { onImportComplete: (tx
       <p className="text-xs text-zinc-400">
         Drop your monthly statement (.pdf, .csv, .xlsx) or paste SMS alerts below. Files are decrypted and read on your device; only the extracted text goes to the AI.
       </p>
+
+      {/* Manual entry */}
+      <div className="glass rounded-3xl p-4 space-y-2.5">
+        <div className="flex items-center space-x-2 text-xs text-zinc-400 font-semibold">
+          <Plus className="h-4 w-4 gold-text" />
+          <span>Add a transaction manually</span>
+        </div>
+        <input value={mMerchant} onChange={e => setMMerchant(e.target.value)} placeholder="Merchant (e.g., Talabat)"
+          className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2 text-xs outline-none focus:border-[#d9b45b]/50" />
+        <div className="flex space-x-2">
+          <input value={mAmount} onChange={e => setMAmount(e.target.value)} placeholder="Amount AED" type="number"
+            className="w-1/2 bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2 text-xs outline-none focus:border-[#d9b45b]/50" />
+          <input value={mDate} onChange={e => setMDate(e.target.value)} type="date"
+            className="w-1/2 bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2 text-xs outline-none focus:border-[#d9b45b]/50" />
+        </div>
+        <select value={mCategory} onChange={e => setMCategory(e.target.value)}
+          className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2 text-xs outline-none focus:border-[#d9b45b]/50 text-zinc-300">
+          {CATEGORIES.map(c => <option key={c} value={c} className="bg-zinc-900">{c}</option>)}
+        </select>
+        <button onClick={addManual} className="w-full btn-gold py-2.5 rounded-xl text-xs font-bold">Add Transaction</button>
+      </div>
+
+      {/* Transactions list */}
+      {transactions.length > 0 && (
+        <div className="glass rounded-3xl p-4 space-y-2">
+          <p className="text-[11px] font-bold uppercase tracking-[0.25em] text-zinc-500">Your Transactions ({transactions.length})</p>
+          <div className="max-h-64 overflow-y-auto space-y-1.5">
+            {transactions.map((t, i) => (
+              <div key={i} className="flex items-center justify-between bg-white/[0.03] border border-white/[0.06] rounded-xl px-3 py-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold truncate">{t.merchant}</p>
+                  <p className="text-[10px] text-zinc-500">{t.date} · {t.category}</p>
+                </div>
+                <div className="flex items-center space-x-2 shrink-0">
+                  <span className="text-xs font-bold gold-text">AED {Number(t.amount).toLocaleString()}</span>
+                  <button onClick={() => onDelete(i)} className="text-zinc-600 hover:text-rose-400 transition">
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="glass border-dashed !border-white/[0.15] rounded-3xl p-8 text-center hover:border-[#d9b45b]/60 hover:bg-white/[0.05] transition cursor-pointer relative">
         <input

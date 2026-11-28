@@ -1,9 +1,56 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { UserProfile } from "@/lib/agents";
-import { Landmark, TrendingUp, Gem, ShieldPlus } from "lucide-react";
+import { TrendingUp, Gem, ShieldPlus, Plus, Trash2 } from "lucide-react";
+
+type Sprint = { name: string; target: number; saved: number };
+const SPRINTS_KEY = "habibi_sprints";
+
+function loadSprints(): Sprint[] {
+  try {
+    const raw = window.localStorage.getItem(SPRINTS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
+}
 
 export default function WealthWallView({ userProfile }: { userProfile: UserProfile }) {
+  const [goldAed, setGoldAed] = useState<number | null>(null);
+  const [goldLive, setGoldLive] = useState(false);
+  const [sprints, setSprints] = useState<Sprint[]>([]);
+  const [name, setName] = useState("");
+  const [target, setTarget] = useState("");
+  const [saved, setSaved] = useState("");
+
+  useEffect(() => {
+    setSprints(loadSprints());
+    let cancelled = false;
+    fetch("https://api.gold-api.com/price/XAU")
+      .then(r => r.json())
+      .then(d => {
+        if (cancelled) return;
+        const usdOz = Number(d?.price);
+        if (usdOz > 0) {
+          setGoldAed((usdOz * 3.6725) / 31.1035); // USD/oz -> AED/gram, 24K
+          setGoldLive(true);
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
+  const persist = (list: Sprint[]) => {
+    setSprints(list);
+    window.localStorage.setItem(SPRINTS_KEY, JSON.stringify(list));
+  };
+
+  const addSprint = () => {
+    const t = Number(target), s = Number(saved || 0);
+    if (!name.trim() || !(t > 0)) return;
+    persist([...sprints, { name: name.trim(), target: t, saved: Math.max(0, s) }]);
+    setName(""); setTarget(""); setSaved("");
+  };
+
   return (
     <div className="p-4 space-y-5 max-w-md mx-auto bg-[#050505] text-white min-h-screen">
       <div className="fade-up">
@@ -22,26 +69,69 @@ export default function WealthWallView({ userProfile }: { userProfile: UserProfi
         </div>
         <div className="flex justify-between items-end">
           <div>
-            <p className="font-display text-3xl font-bold tracking-tight gold-text">AED 312.45 <span className="text-xs text-zinc-500">/ gram</span></p>
-            <p className="text-[10px] text-zinc-500 mt-1">Updates live via local physical Souk indexation</p>
+            <p className="font-display text-3xl font-bold tracking-tight gold-text">
+              AED {goldAed ? goldAed.toFixed(2) : "312.45"} <span className="text-xs text-zinc-500">/ gram</span>
+            </p>
+            <p className="text-[10px] text-zinc-500 mt-1">
+              {goldLive ? "Live spot price (XAU/USD) converted to AED per gram" : "Offline estimate - live price unavailable"}
+            </p>
           </div>
-          <div className="bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-1 rounded-xl text-xs font-bold text-emerald-400">
-            +1.42% Today
-          </div>
+          {goldLive && (
+            <div className="bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-1 rounded-xl text-xs font-bold text-emerald-400">
+              LIVE
+            </div>
+          )}
         </div>
       </div>
 
       {/* Saving Goals Trackers */}
       <div className="space-y-3">
         <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-zinc-500">Active Saving Sprints</h3>
-        <div className="glass p-5 rounded-3xl space-y-3">
-          <div className="flex justify-between text-xs">
-            <span className="font-bold">Next Flight Home</span>
-            <span className="text-zinc-500">AED 1,500 / AED 3,000</span>
+        {sprints.length === 0 && (
+          <p className="text-[11px] text-zinc-500">No sprints yet. Add your first goal below.</p>
+        )}
+        {sprints.map((sp, i) => {
+          const pct = Math.min(100, sp.target > 0 ? (sp.saved / sp.target) * 100 : 0);
+          return (
+            <div key={i} className="glass p-5 rounded-3xl space-y-3">
+              <div className="flex justify-between text-xs items-center">
+                <span className="font-bold">{sp.name}</span>
+                <span className="text-zinc-500 flex items-center space-x-2">
+                  <span>AED {sp.saved.toLocaleString()} / AED {sp.target.toLocaleString()}</span>
+                  <button onClick={() => persist(sprints.filter((_, j) => j !== i))} className="text-zinc-600 hover:text-rose-400 transition">
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </span>
+              </div>
+              <div className="w-full bg-white/[0.06] rounded-full h-1.5">
+                <div className="h-1.5 rounded-full bg-gradient-to-r from-[#f3dd9d] via-[#d9b45b] to-[#a9822f]" style={{ width: `${pct}%` }}></div>
+              </div>
+              <div className="flex space-x-2">
+                {[100, 500].map(amt => (
+                  <button
+                    key={amt}
+                    onClick={() => persist(sprints.map((x, j) => j === i ? { ...x, saved: Math.min(x.target, x.saved + amt) } : x))}
+                    className="text-[10px] glass px-2.5 py-1 rounded-full font-bold text-zinc-300 hover:bg-white/[0.07] transition"
+                  >
+                    + AED {amt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+        <div className="glass p-4 rounded-3xl space-y-2">
+          <input value={name} onChange={e => setName(e.target.value)} placeholder="Goal name (e.g., Next Flight Home)"
+            className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2 text-xs outline-none focus:border-[#d9b45b]/50" />
+          <div className="flex space-x-2">
+            <input value={target} onChange={e => setTarget(e.target.value)} placeholder="Target AED" type="number"
+              className="w-1/2 bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2 text-xs outline-none focus:border-[#d9b45b]/50" />
+            <input value={saved} onChange={e => setSaved(e.target.value)} placeholder="Saved so far" type="number"
+              className="w-1/2 bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2 text-xs outline-none focus:border-[#d9b45b]/50" />
           </div>
-          <div className="w-full bg-white/[0.06] rounded-full h-1.5">
-            <div className="h-1.5 rounded-full bg-gradient-to-r from-[#f3dd9d] via-[#d9b45b] to-[#a9822f]" style={{ width: "50%" }}></div>
-          </div>
+          <button onClick={addSprint} className="w-full btn-gold py-2 rounded-xl text-xs font-bold flex items-center justify-center space-x-1">
+            <Plus className="h-3.5 w-3.5" /><span>Add Sprint</span>
+          </button>
         </div>
       </div>
 
