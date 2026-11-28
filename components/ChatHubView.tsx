@@ -29,7 +29,7 @@ interface ChatMessage {
   agent?: keyof typeof AGENTS;
 }
 
-export default function ChatHubView({ userProfile }: { userProfile: UserProfile }) {
+export default function ChatHubView({ userProfile, transactions }: { userProfile: UserProfile; transactions: any[] }) {
   const [activeAgent, setActiveAgent] = useState<keyof typeof AGENTS>("ORCHESTRATOR");
   const [savageMode, setSavageMode] = useState(false);
   const [input, setInput] = useState("");
@@ -71,7 +71,8 @@ export default function ChatHubView({ userProfile }: { userProfile: UserProfile 
           message: userMsgText,
           history: chatHistory,
           activeAgent: savageMode ? "SAVAGE_HABIBI" : activeAgent,
-          userProfile
+          userProfile,
+          transactions: transactions.slice(0, 120)
         })
       });
 
