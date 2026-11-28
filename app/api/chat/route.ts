@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
         .map(([c, a]) => `${c}: ${a.toFixed(0)} AED`).join(", ");
       txDigest = `The user has ${transactions.length} logged transactions (most recent ${Math.min(transactions.length, 120)} shown below), total logged spend ${total.toFixed(0)} AED. Top categories: ${topCats}.\nTransactions (date | merchant | amount | category):\n${lines.join("\n")}\nAnalyse this real spending when the user asks. Reference actual merchants, dates and amounts.`;
     }
-    const contextStr = `User Profile: Name: ${userProfile?.full_name}, Tier: ${userProfile?.tier}, Salary: ${userProfile?.salary_aed} AED, Area: ${userProfile?.lifestyle_area}.\n\n${txDigest}`;
+    const contextStr = `User Profile: Name: ${userProfile?.full_name}, Tier: ${userProfile?.tier}, Salary: ${userProfile?.salary_aed} AED/month, Area: ${userProfile?.lifestyle_area}, Annual Rent: ${userProfile?.annual_rent ?? userProfile?.rent_amount ?? "unknown"} AED paid in ${userProfile?.cheques ?? userProfile?.rent_cheques ?? "?"} cheques, Remittance Target: ${userProfile?.remittance_target ?? "none"} AED/month.\n\n${txDigest}`;
 
     const messages: any[] = [
       { role: "system", content: `${selectedAgent.systemPrompt}\nContext: ${contextStr}` },
