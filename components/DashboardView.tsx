@@ -1,6 +1,6 @@
 "use client";
 
-import { TrendingUp, Award, Hourglass, AlertTriangle, ShieldCheck } from "lucide-react";
+import { TrendingUp, Award, Hourglass, AlertTriangle, ShieldCheck, Plus, Upload } from "lucide-react";
 
 interface Profile {
   full_name: string;
@@ -33,84 +33,116 @@ function nextRent(rentAmount: number, cheques?: number): { main: string; sub: st
   return { main: `${days}d`, sub: `${dateStr} · AED ${per} cheque` };
 }
 
-export default function DashboardView({ profile, transactions }: { profile: Profile; transactions: any[] }) {
+export default function DashboardView({ profile, transactions, onGoLedger }: { profile: Profile; transactions: any[]; onGoLedger?: () => void }) {
   const totalSpend = transactions.reduce((acc, t) => acc + (isCredit(t) ? 0 : Math.abs(Number(t.amount) || 0)), 0);
   const creditTotal = transactions.reduce((acc, t) => acc + (isCredit(t) ? Number(t.amount) : 0), 0);
   const netFlow = profile.salary_aed + creditTotal - totalSpend;
   const rent = nextRent(profile.rent_amount, profile.rent_cheques);
+  const firstName = (profile.full_name || "Habibi").split(" ")[0];
 
   return (
-    <div className="p-4 space-y-5 bg-[#050505] text-white max-w-md mx-auto min-h-screen">
-      <div className="flex justify-between items-center fade-up">
+    <div className="p-4 space-y-5 max-w-md mx-auto">
+      {/* Header, Mexlo style */}
+      <div className="flex justify-between items-start fade-up pt-1">
         <div>
-          <span className="text-[11px] text-zinc-500 uppercase tracking-[0.25em] font-semibold">Salam,</span>
-          <h1 className="font-display text-2xl font-bold tracking-tight">{profile.full_name}</h1>
+          <p className="eyebrow">Your money, a little clearer</p>
+          <h1 className="font-display text-[28px] font-bold tracking-tight text-brand-ink mt-1">Hey, {firstName}</h1>
+          <p className="text-xs text-brand-muted mt-1">Small steps today. More barakah tomorrow.</p>
         </div>
-        <span className="glass gold-text text-[10px] px-3 py-1.5 rounded-full font-bold tracking-wider">
+        <span className="chip text-[10px] px-3 py-1.5 font-bold tracking-wider mt-2">
           {profile.tier} TIER
         </span>
       </div>
 
-      <div className="gold-ring glow-gold p-6 rounded-[28px] space-y-2 relative overflow-hidden fade-up fade-up-1">
-        <div className="absolute top-0 right-0 p-4 opacity-[0.06]">
+      {/* Dark green hero card */}
+      <div className="hero-card p-6 space-y-2 relative overflow-hidden fade-up fade-up-1">
+        <div className="absolute top-0 right-0 p-4 opacity-[0.08]">
           <TrendingUp className="w-24 h-24" />
         </div>
-        <p className="text-zinc-500 text-[11px] font-semibold uppercase tracking-[0.2em]">Net Cash Balance</p>
-        <h2 className="font-display text-[42px] leading-none font-bold tracking-tight gold-text">
+        <div className="flex justify-between items-center">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/60">Net Cash Balance</p>
+          <p className="text-[11px] text-white/40">{new Date().toLocaleDateString("en-AE", { month: "short", year: "numeric" })}</p>
+        </div>
+        <h2 className="font-display text-[42px] leading-none font-bold tracking-tight">
           AED {netFlow.toLocaleString()}
         </h2>
-        <div className="flex justify-between pt-4 mt-2 border-t border-white/[0.07] text-xs">
+        <p className="text-[11px] text-white/50">Income minus spending. Not your bank balance.</p>
+        <div className="flex justify-between pt-4 mt-2 border-t border-white/15 text-xs">
           <div>
-            <p className="text-zinc-500">Income</p>
-            <p className="font-bold text-emerald-400">AED {profile.salary_aed.toLocaleString()}</p>
+            <p className="text-white/50">Recorded income</p>
+            <p className="font-bold text-[#8FDCAE]">AED {profile.salary_aed.toLocaleString()}</p>
           </div>
           <div className="text-right">
-            <p className="text-zinc-500">Spend Logs</p>
-            <p className="font-bold text-rose-400">AED {totalSpend.toLocaleString()}</p>
+            <p className="text-white/50">Recorded spending</p>
+            <p className="font-bold text-[#FFB4B4]">AED {totalSpend.toLocaleString()}</p>
           </div>
         </div>
       </div>
 
+      {/* Quick actions */}
       <div className="grid grid-cols-2 gap-3 fade-up fade-up-2">
-        <div className="glass p-4 rounded-3xl flex items-center space-x-3">
-          <div className="w-9 h-9 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
-            <Award className="text-emerald-400 h-[18px] w-[18px]" />
+        <button onClick={onGoLedger} className="btn-primary rounded-2xl py-3 text-xs font-bold flex items-center justify-center space-x-1.5">
+          <Plus className="h-4 w-4" />
+          <span>Add transaction</span>
+        </button>
+        <button onClick={onGoLedger} className="btn-ghost rounded-2xl py-3 text-xs font-bold flex items-center justify-center space-x-1.5">
+          <Upload className="h-4 w-4" />
+          <span>Import statement</span>
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 fade-up fade-up-2">
+        <div className="card p-4 flex items-center space-x-3">
+          <div className="w-9 h-9 rounded-2xl bg-brand-foam flex items-center justify-center shrink-0">
+            <Award className="text-brand-mid h-[18px] w-[18px]" />
           </div>
           <div>
-            <p className="text-[9px] text-zinc-500 uppercase font-semibold tracking-wider">Habibi Score</p>
-            <p className="font-display text-lg font-bold">{profile.habibi_score}<span className="text-zinc-600 text-xs">/100</span></p>
+            <p className="text-[9px] text-brand-muted uppercase font-semibold tracking-wider">Habibi Score</p>
+            <p className="font-display text-lg font-bold text-brand-ink">{profile.habibi_score}<span className="text-brand-muted text-xs">/100</span></p>
           </div>
         </div>
-        <div className="glass p-4 rounded-3xl flex items-center space-x-3">
-          <div className="w-9 h-9 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0">
-            <Hourglass className="text-amber-400 h-[18px] w-[18px]" />
+        <div className="card p-4 flex items-center space-x-3">
+          <div className="w-9 h-9 rounded-2xl bg-brand-foam flex items-center justify-center shrink-0">
+            <Hourglass className="text-brand-gold h-[18px] w-[18px]" />
           </div>
           <div>
-            <p className="text-[9px] text-zinc-500 uppercase font-semibold tracking-wider">Next Rent</p>
-            <p className="font-display text-lg font-bold">{rent.main}</p>
-            <p className="text-[9px] text-zinc-500">{rent.sub}</p>
+            <p className="text-[9px] text-brand-muted uppercase font-semibold tracking-wider">Next Rent</p>
+            <p className="font-display text-lg font-bold text-brand-ink">{rent.main}</p>
+            <p className="text-[9px] text-brand-muted">{rent.sub}</p>
           </div>
         </div>
       </div>
 
       <div className="space-y-3 fade-up fade-up-3">
-        <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-zinc-500">Auto Stress Indicators</h3>
-        <div className="glass p-4 rounded-3xl flex items-center space-x-3">
+        <p className="eyebrow">Auto stress indicators</p>
+        <div className="card p-4 flex items-center space-x-3">
           {netFlow < profile.salary_aed * 0.2 ? (
             <>
-              <div className="w-9 h-9 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center shrink-0">
-                <AlertTriangle className="text-rose-400 h-[18px] w-[18px]" />
+              <div className="w-9 h-9 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center shrink-0">
+                <AlertTriangle className="text-rose-500 h-[18px] w-[18px]" />
               </div>
-              <p className="text-xs text-rose-300">Urgent: Net balance critical! Savage Habibi Mode enabled automatically.</p>
+              <p className="text-xs text-rose-600">Urgent: Net balance critical! Savage Habibi Mode enabled automatically.</p>
             </>
           ) : (
             <>
-              <div className="w-9 h-9 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
-                <ShieldCheck className="text-emerald-400 h-[18px] w-[18px]" />
+              <div className="w-9 h-9 rounded-2xl bg-brand-foam flex items-center justify-center shrink-0">
+                <ShieldCheck className="text-brand-mid h-[18px] w-[18px]" />
               </div>
-              <p className="text-xs text-zinc-400">Secure: Cash reserves are within standard thresholds. Mashallah!</p>
+              <p className="text-xs text-brand-muted">Secure: Cash reserves are within standard thresholds. Mashallah!</p>
             </>
           )}
+        </div>
+      </div>
+
+      {/* Meet your money bestie card */}
+      <div className="card p-5 flex items-center justify-between fade-up fade-up-4">
+        <div className="space-y-1.5">
+          <p className="eyebrow">Meet your money bestie</p>
+          <p className="font-display text-lg font-bold text-brand-ink leading-snug">No judgment.<br />Just a better plan.</p>
+          <p className="text-[11px] text-brand-muted leading-relaxed">Ask anything. Get answers grounded in your records.</p>
+        </div>
+        <div className="flex flex-col items-center space-y-2 shrink-0">
+          <div className="orb w-16 h-16 rounded-full flex items-center justify-center"><img src="/logo.png" alt="Habibi" className="w-9 h-9 rounded-lg" /></div>
         </div>
       </div>
     </div>

@@ -38,16 +38,13 @@ export default function AuthView({ onDemo }: { onDemo: () => void }) {
   };
 
   return (
-    <div className="flex flex-col h-screen bg-[#050505] text-white items-center justify-center p-6 max-w-md mx-auto relative overflow-hidden">
-      {/* ambient glow */}
-      <div className="absolute inset-0 palm-glow pointer-events-none" />
-
+    <div className="flex flex-col h-screen bg-brand-mint text-brand-ink items-center justify-center p-6 max-w-md mx-auto relative overflow-hidden">
       <div className="text-center space-y-3 fade-up relative">
-        <div className="mx-auto w-20 h-20 rounded-3xl gold-ring glow-gold flex items-center justify-center">
-          <img src="/logo.png" alt="Habibi Budget" className="w-12 h-12 rounded-xl" />
+        <div className="mx-auto w-20 h-20 rounded-full orb flex items-center justify-center">
+          <img src="/logo.png" alt="Habibi Budget" className="w-11 h-11 rounded-xl" />
         </div>
-        <h1 className="font-display text-4xl font-bold tracking-tight shimmer-text pt-2">Habibi Budget</h1>
-        <p className="text-xs text-zinc-400 tracking-wide">Track spending. Get roasted. Build wealth. Yalla.</p>
+        <h1 className="font-display text-4xl font-bold tracking-tight text-brand-ink pt-2">Habibi Budget</h1>
+        <p className="text-xs text-brand-muted tracking-wide">Track spending. Get roasted. Build wealth. Yalla.</p>
       </div>
 
       <div className="w-full space-y-3 fade-up fade-up-2 relative mt-10">
@@ -58,7 +55,7 @@ export default function AuthView({ onDemo }: { onDemo: () => void }) {
               placeholder="Email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full glass rounded-2xl px-4 py-3 text-sm focus:outline-none focus:border-[#d9b45b]/60 placeholder-zinc-600 transition"
+              className="w-full input-soft rounded-2xl px-4 py-3 text-sm"
             />
             <input
               type="password"
@@ -66,12 +63,12 @@ export default function AuthView({ onDemo }: { onDemo: () => void }) {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") handleSubmit(); }}
-              className="w-full glass rounded-2xl px-4 py-3 text-sm focus:outline-none focus:border-[#d9b45b]/60 placeholder-zinc-600 transition"
+              className="w-full input-soft rounded-2xl px-4 py-3 text-sm"
             />
             <button
               onClick={handleSubmit}
               disabled={loading}
-              className="w-full btn-gold py-3.5 rounded-2xl text-sm font-bold flex items-center justify-center"
+              className="w-full btn-primary py-3.5 rounded-full text-sm font-bold flex items-center justify-center"
             >
               {loading ? (
                 <span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
@@ -79,19 +76,19 @@ export default function AuthView({ onDemo }: { onDemo: () => void }) {
             </button>
             <button
               onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setError(""); }}
-              className="w-full text-[11px] text-zinc-500 hover:text-zinc-300 transition"
+              className="w-full text-[11px] text-brand-muted hover:text-brand-ink transition"
             >
               {mode === "signin" ? "New here? Create an account" : "Already have an account? Sign in"}
             </button>
           </>
         ) : (
           <>
-            <div className="glass rounded-2xl p-3.5 text-[11px] text-amber-200/90">
+            <div className="card p-3.5 text-[11px] text-brand-muted">
               Supabase is not configured on this deployment, so accounts are off. You can still try the full app in demo mode - data stays on this device only.
             </div>
             <button
               onClick={() => { demoStore.enableDemo(); onDemo(); }}
-              className="w-full btn-gold py-3.5 rounded-2xl text-sm font-bold"
+              className="w-full btn-primary py-3.5 rounded-full text-sm font-bold"
             >
               Try Demo Mode
             </button>
@@ -101,16 +98,16 @@ export default function AuthView({ onDemo }: { onDemo: () => void }) {
         {isSupabaseConfigured && (
           <button
             onClick={() => { demoStore.enableDemo(); onDemo(); }}
-            className="w-full glass py-3 rounded-2xl text-xs font-semibold text-zinc-300 hover:bg-white/[0.07] transition"
+            className="w-full btn-ghost py-3 rounded-full text-xs font-semibold"
           >
             or try demo mode first
           </button>
         )}
 
-        {error && <p className="text-xs text-rose-400 text-center">{error}</p>}
+        {error && <p className="text-xs text-rose-500 text-center">{error}</p>}
       </div>
 
-      <p className="absolute bottom-6 text-[10px] text-zinc-600 tracking-[0.3em] uppercase fade-up fade-up-3">Dubai · UAE</p>
+      <p className="absolute bottom-6 text-[10px] text-brand-muted tracking-[0.3em] uppercase fade-up fade-up-3">Dubai · UAE</p>
     </div>
   );
 }

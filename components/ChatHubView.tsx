@@ -3,24 +3,24 @@
 import { useState, useRef, useEffect } from "react";
 import { AGENTS, UserProfile } from "@/lib/agents";
 import { supabase } from "@/lib/supabase";
-import { Send, Sparkles, Flame } from "lucide-react";
+import { Send, Sparkles, Flame, ArrowUpRight } from "lucide-react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 const mdComponents = {
   p: ({ children }: any) => <p className="mb-2 last:mb-0">{children}</p>,
-  strong: ({ children }: any) => <strong className="font-bold text-white">{children}</strong>,
-  h1: ({ children }: any) => <p className="font-display font-bold text-base gold-text mt-3 mb-1">{children}</p>,
-  h2: ({ children }: any) => <p className="font-display font-bold text-base gold-text mt-3 mb-1">{children}</p>,
-  h3: ({ children }: any) => <p className="font-display font-bold text-sm gold-text mt-3 mb-1">{children}</p>,
+  strong: ({ children }: any) => <strong className="font-bold text-brand-ink">{children}</strong>,
+  h1: ({ children }: any) => <p className="font-display font-bold text-base text-brand-ink mt-3 mb-1">{children}</p>,
+  h2: ({ children }: any) => <p className="font-display font-bold text-base text-brand-ink mt-3 mb-1">{children}</p>,
+  h3: ({ children }: any) => <p className="font-display font-bold text-sm text-brand-ink mt-3 mb-1">{children}</p>,
   ul: ({ children }: any) => <ul className="list-disc pl-4 mb-2 space-y-1">{children}</ul>,
   ol: ({ children }: any) => <ol className="list-decimal pl-4 mb-2 space-y-1">{children}</ol>,
   table: ({ children }: any) => <div className="overflow-x-auto my-2"><table className="w-full text-xs border-collapse">{children}</table></div>,
-  th: ({ children }: any) => <th className="border-b border-white/15 text-left py-1.5 pr-3 font-bold gold-text">{children}</th>,
-  td: ({ children }: any) => <td className="border-b border-white/[0.06] py-1.5 pr-3 align-top">{children}</td>,
-  code: ({ children }: any) => <code className="bg-white/10 rounded px-1 py-0.5 text-[11px]">{children}</code>,
-  blockquote: ({ children }: any) => <div className="border-l-2 border-[#d9b45b]/50 pl-3 my-2 text-zinc-300">{children}</div>,
-  hr: () => <div className="border-t border-white/10 my-3" />
+  th: ({ children }: any) => <th className="border-b border-brand-line text-left py-1.5 pr-3 font-bold text-brand-ink">{children}</th>,
+  td: ({ children }: any) => <td className="border-b border-brand-line/60 py-1.5 pr-3 align-top">{children}</td>,
+  code: ({ children }: any) => <code className="bg-brand-foam rounded px-1 py-0.5 text-[11px]">{children}</code>,
+  blockquote: ({ children }: any) => <div className="border-l-2 border-brand-mid/50 pl-3 my-2 text-brand-muted">{children}</div>,
+  hr: () => <div className="border-t border-brand-line my-3" />
 };
 
 interface ChatMessage {
@@ -29,6 +29,13 @@ interface ChatMessage {
   text: string;
   agent?: keyof typeof AGENTS;
 }
+
+const SUGGESTIONS = [
+  "Where did my money go this month?",
+  "Roast my spending",
+  "Can I afford a 100 AED dinner tonight?",
+  "Help me plan my rent cheques"
+];
 
 export default function ChatHubView({ userProfile, transactions, userId, demoMode }: { userProfile: UserProfile; transactions: any[]; userId: string | null; demoMode: boolean }) {
   const [activeAgent, setActiveAgent] = useState<keyof typeof AGENTS>("ORCHESTRATOR");
@@ -80,10 +87,10 @@ export default function ChatHubView({ userProfile, transactions, userId, demoMod
     } catch (e) { /* non-fatal */ }
   };
 
-  const handleSendMessage = async () => {
-    if (!input.trim() || loading) return;
+  const sendText = async (rawText: string) => {
+    const userMsgText = rawText.trim();
+    if (!userMsgText || loading) return;
 
-    const userMsgText = input;
     const userMsg: ChatMessage = { id: Math.random().toString(), sender: "user", text: userMsgText };
     setMessages(prev => [...prev, userMsg]);
     persistMessage(userMsg);
@@ -131,44 +138,42 @@ export default function ChatHubView({ userProfile, transactions, userId, demoMod
     }
   };
 
+  const handleSendMessage = () => sendText(input);
+
   return (
-    <div className={`flex flex-col h-[calc(100vh-80px)] transition-colors duration-500 ${savageMode ? "bg-[#120607]" : "bg-[#050505]"}`}>
+    <div className={`flex flex-col h-[calc(100vh-80px)] transition-colors duration-500 ${savageMode ? "bg-[#FDF1F1]" : "bg-brand-mint"}`}>
       {/* Top Bar / Savage Toggle */}
-      <div className="px-4 py-3 border-b border-white/[0.07] bg-black/40 backdrop-blur-xl flex justify-between items-center sticky top-0 z-10">
+      <div className="px-4 py-3 border-b border-brand-line bg-white/70 backdrop-blur-xl flex justify-between items-center sticky top-0 z-10">
         <div className="flex items-center space-x-2">
-          {savageMode ? <Flame className="text-rose-500 h-4 w-4" /> : <Sparkles className="gold-text h-4 w-4" />}
-          <span className={`font-display font-bold text-xs uppercase tracking-[0.2em] ${savageMode ? "text-rose-400" : "gold-text"}`}>The Majlis</span>
+          {savageMode ? <Flame className="text-rose-500 h-4 w-4" /> : <Sparkles className="text-brand-mid h-4 w-4" />}
+          <span className={`font-display font-bold text-xs uppercase tracking-[0.2em] ${savageMode ? "text-rose-500" : "text-brand-ink"}`}>The Majlis</span>
         </div>
         <button
           onClick={() => setSavageMode(!savageMode)}
           className={`flex items-center space-x-2 px-3 py-1.5 rounded-full border transition ${
             savageMode
-              ? "bg-rose-500/15 border-rose-500/40"
-              : "glass border-white/10"
+              ? "bg-rose-50 border-rose-300"
+              : "bg-white border-brand-line"
           }`}
         >
-          <span className={`text-[9px] font-bold tracking-wider ${savageMode ? "text-rose-400" : "text-zinc-500"}`}>SAVAGE MODE</span>
-          <span className={`w-8 h-4.5 h-[18px] rounded-full relative transition-colors ${savageMode ? "bg-rose-500" : "bg-zinc-700"}`}>
-            <span className={`absolute top-[2px] w-[14px] h-[14px] rounded-full bg-white transition-all ${savageMode ? "left-[18px]" : "left-[2px]"}`} />
+          <span className={`text-[9px] font-bold tracking-wider ${savageMode ? "text-rose-500" : "text-brand-muted"}`}>SAVAGE MODE</span>
+          <span className={`w-8 h-[18px] rounded-full relative transition-colors ${savageMode ? "bg-rose-500" : "bg-brand-line"}`}>
+            <span className={`absolute top-[2px] w-[14px] h-[14px] rounded-full bg-white shadow transition-all ${savageMode ? "left-[18px]" : "left-[2px]"}`} />
           </span>
         </button>
       </div>
 
       {/* Specialty Agent Select Bar (Hidden in Savage Mode) */}
       {!savageMode && (
-        <div className="flex overflow-x-auto px-3 py-2.5 space-x-2 border-b border-white/[0.06] bg-black/20 no-scrollbar">
+        <div className="flex overflow-x-auto px-3 py-2.5 space-x-2 border-b border-brand-line/70 no-scrollbar">
           {(Object.keys(AGENTS) as Array<keyof typeof AGENTS>).map(key => (
             <button
               key={key}
               onClick={() => setActiveAgent(key)}
-              className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-full text-[11px] font-semibold whitespace-nowrap transition border ${
-                activeAgent === key
-                  ? "gold-ring"
-                  : "glass text-zinc-400 border-white/[0.07] hover:bg-white/[0.07]"
-              }`}
+              className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-full text-[11px] font-semibold whitespace-nowrap chip ${activeAgent === key ? "chip-active" : ""}`}
             >
               <span>{AGENTS[key].icon}</span>
-              <span className={activeAgent === key ? "gold-text" : undefined}>{AGENTS[key].name}</span>
+              <span>{AGENTS[key].name}</span>
             </button>
           ))}
         </div>
@@ -177,27 +182,50 @@ export default function ChatHubView({ userProfile, transactions, userId, demoMod
       {/* Messages Feed Area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.length === 0 && (
-          <div className="text-center mt-24 px-8 fade-up">
-            <div className="mx-auto w-16 h-16 rounded-3xl gold-ring glow-gold flex items-center justify-center">
-              <img src="/logo.png" alt="Habibi" className="w-9 h-9 rounded-lg" />
+          <div className="px-2 pt-6 space-y-5 fade-up">
+            {/* Your AI Bestie hero, Mexlo style */}
+            <div className="flex flex-col items-center text-center space-y-2">
+              <div className="orb w-20 h-20 rounded-full flex items-center justify-center"><img src="/logo.png" alt="Habibi" className="w-11 h-11 rounded-xl" /></div>
+              <p className="eyebrow pt-2">On your side, always</p>
+              <p className="font-display text-2xl font-bold text-brand-ink">Your AI Bestie</p>
+              <p className="text-xs text-brand-muted">English · {savageMode ? "savage mode" : "best friend mode"}</p>
             </div>
-            <p className="font-display text-lg font-bold gold-text mt-4">Ahlan, Habibi</p>
-            <p className="text-xs text-zinc-500 mt-2 leading-relaxed">Ask me anything about your finances. Choose an agent above, or flip the Savage Mode switch to get roasted.</p>
+
+            <div className="card p-4 text-[11px] text-brand-muted leading-relaxed">
+              Ask about recorded spending, budgets or goals. Money calculations come from code, not guesses. Raw bank statements go to the model only as extracted text.
+            </div>
+
+            <div className="space-y-2.5">
+              <p className="font-display text-lg font-bold text-brand-ink">What's on your mind?</p>
+              <p className="text-[11px] text-brand-muted">We can make sense of your money, one question at a time.</p>
+              <div className="space-y-2 pt-1">
+                {SUGGESTIONS.map(s => (
+                  <button
+                    key={s}
+                    onClick={() => sendText(s)}
+                    className="w-full card px-4 py-3 text-left text-[13px] font-medium text-brand-ink flex items-center justify-between hover:border-brand-ink transition"
+                  >
+                    <span>{s}</span>
+                    <ArrowUpRight className="h-4 w-4 text-brand-muted shrink-0" />
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         )}
         {messages.map(m => (
           <div key={m.id} className={`flex items-end gap-2 fade-up ${m.sender === "user" ? "flex-row-reverse" : ""}`}>
             {m.sender === "ai" && (
-              <div className={`w-7 h-7 rounded-xl flex items-center justify-center text-sm shrink-0 ${savageMode ? "bg-rose-500/15 border border-rose-500/30" : "gold-ring"}`}>
+              <div className={`w-7 h-7 rounded-xl flex items-center justify-center text-sm shrink-0 ${savageMode ? "bg-rose-100 border border-rose-300" : "bg-brand-foam border border-brand-line"}`}>
                 {m.agent ? AGENTS[m.agent].icon : "🌴"}
               </div>
             )}
             <div className={`px-4 py-3 rounded-3xl max-w-[80%] text-sm leading-relaxed ${
               m.sender === "user"
-                ? "btn-gold rounded-br-lg font-medium"
+                ? "bg-brand-ink text-brand-mist rounded-br-lg font-medium"
                 : savageMode
-                  ? "bg-rose-950/40 text-rose-100 rounded-bl-lg border border-rose-500/20"
-                  : "glass text-zinc-100 rounded-bl-lg"
+                  ? "bg-rose-50 text-rose-900 rounded-bl-lg border border-rose-200"
+                  : "card text-brand-ink rounded-bl-lg"
             }`}>
               {m.sender === "user" ? m.text : <Markdown remarkPlugins={[remarkGfm]} components={mdComponents}>{m.text}</Markdown>}
             </div>
@@ -205,13 +233,13 @@ export default function ChatHubView({ userProfile, transactions, userId, demoMod
         ))}
         {loading && (
           <div className="flex items-end gap-2">
-            <div className={`w-7 h-7 rounded-xl flex items-center justify-center text-sm ${savageMode ? "bg-rose-500/15 border border-rose-500/30" : "gold-ring"}`}>
+            <div className={`w-7 h-7 rounded-xl flex items-center justify-center text-sm ${savageMode ? "bg-rose-100 border border-rose-300" : "bg-brand-foam border border-brand-line"}`}>
               {savageMode ? "🔥" : AGENTS[activeAgent].icon}
             </div>
-            <div className="glass px-4 py-3.5 rounded-3xl rounded-bl-lg flex space-x-1.5">
-              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-zinc-400" />
-              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-zinc-400" />
-              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-zinc-400" />
+            <div className="card px-4 py-3.5 rounded-3xl rounded-bl-lg flex space-x-1.5">
+              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-brand-muted" />
+              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-brand-muted" />
+              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-brand-muted" />
             </div>
           </div>
         )}
@@ -219,23 +247,24 @@ export default function ChatHubView({ userProfile, transactions, userId, demoMod
       </div>
 
       {/* Fixed Chat Input Field */}
-      <div className="p-4 border-t border-white/[0.07] bg-black/40 backdrop-blur-xl">
+      <div className="p-4 border-t border-brand-line bg-white/70 backdrop-blur-xl space-y-2">
         <div className="flex items-center space-x-2">
           <input
             type="text"
-            placeholder={savageMode ? "Say something, if you dare..." : "Ask your Habibi Coach..."}
+            placeholder={savageMode ? "Say something, if you dare..." : "Message your bestie..."}
             value={input}
             onChange={e => setInput(e.target.value)}
             onKeyDown={e => e.key === "Enter" && handleSendMessage()}
-            className="flex-1 glass text-white placeholder-zinc-500 rounded-full px-5 py-3.5 text-sm focus:outline-none focus:border-[#d9b45b]/60 transition"
+            className="flex-1 input-soft rounded-full px-5 py-3.5 text-sm"
           />
           <button
             onClick={handleSendMessage}
-            className={`p-3.5 rounded-full transition ${savageMode ? "bg-rose-600 hover:bg-rose-500 shadow-[0_8px_24px_-8px_rgba(244,63,94,0.6)]" : "btn-gold"}`}
+            className={`p-3.5 rounded-full transition ${savageMode ? "bg-rose-500 hover:bg-rose-600 text-white" : "btn-primary"}`}
           >
-            <Send className={`h-4 w-4 ${savageMode ? "text-white" : "text-[#171207]"}`} />
+            <Send className="h-4 w-4" />
           </button>
         </div>
+        <p className="text-[10px] text-brand-muted text-center">AI can make mistakes. Educational guidance, not financial advice.</p>
       </div>
     </div>
   );

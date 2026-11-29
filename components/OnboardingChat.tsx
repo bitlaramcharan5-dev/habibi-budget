@@ -82,31 +82,31 @@ export default function OnboardingChat({ onComplete }: { onComplete: (profile: a
   const current = ONBOARDING_STEPS[step];
 
   return (
-    <div className="flex flex-col h-screen bg-[#050505] text-white p-4 justify-between max-w-md mx-auto">
+    <div className="flex flex-col h-screen bg-brand-mint text-brand-ink p-4 justify-between max-w-md mx-auto">
       <div className="pb-3 space-y-2.5">
-        <div className="flex justify-between text-xs">
-          <span className="font-display font-bold gold-text uppercase tracking-[0.2em]">Habibi Onboarding</span>
-          <span className="text-zinc-500">{step + 1} / {ONBOARDING_STEPS.length}</span>
+        <div className="flex justify-between text-xs items-center">
+          <span className="font-display font-bold text-brand-ink uppercase tracking-[0.2em]">Habibi Onboarding</span>
+          <span className="text-brand-muted">{step + 1} / {ONBOARDING_STEPS.length}</span>
         </div>
-        <div className="w-full h-1 rounded-full bg-white/[0.06] overflow-hidden">
-          <div className="h-1 rounded-full bg-gradient-to-r from-[#f3dd9d] via-[#d9b45b] to-[#a9822f] transition-all duration-500" style={{ width: `${((step + 1) / ONBOARDING_STEPS.length) * 100}%` }} />
+        <div className="w-full h-1 rounded-full bg-brand-foam overflow-hidden">
+          <div className="h-1 rounded-full bg-gradient-to-r from-brand-bright to-brand-mid transition-all duration-500" style={{ width: `${((step + 1) / ONBOARDING_STEPS.length) * 100}%` }} />
         </div>
       </div>
 
       <div className="flex-1 overflow-y-auto py-4 space-y-4">
         {messages.map(m => (
           <div key={m.id} className={`flex ${m.sender === "user" ? "justify-end" : "justify-start"}`}>
-            <div className={`px-4 py-3 rounded-3xl max-w-[85%] text-sm leading-relaxed fade-up ${m.sender === "user" ? "btn-gold rounded-br-lg font-medium" : "glass rounded-bl-lg"}`}>
+            <div className={`px-4 py-3 rounded-3xl max-w-[85%] text-sm leading-relaxed fade-up ${m.sender === "user" ? "bg-brand-ink text-brand-mist rounded-br-lg font-medium" : "card rounded-bl-lg"}`}>
               {m.text}
             </div>
           </div>
         ))}
         {saving && (
           <div className="flex justify-start">
-            <div className="glass px-4 py-3.5 rounded-3xl rounded-bl-lg flex space-x-1.5">
-              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-zinc-400" />
-              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-zinc-400" />
-              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-zinc-400" />
+            <div className="card px-4 py-3.5 rounded-3xl rounded-bl-lg flex space-x-1.5">
+              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-brand-muted" />
+              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-brand-muted" />
+              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-brand-muted" />
             </div>
           </div>
         )}
@@ -117,7 +117,7 @@ export default function OnboardingChat({ onComplete }: { onComplete: (profile: a
         {current.type === "select" && current.options ? (
           <div className="grid grid-cols-2 gap-2">
             {current.options.map(opt => (
-              <button key={opt} onClick={() => handleNext(opt)} className="glass py-3 rounded-2xl text-sm font-medium hover:bg-white/[0.08] hover:border-[#d9b45b]/50 transition">
+              <button key={opt} onClick={() => handleNext(opt)} className="chip py-3 rounded-2xl text-sm font-medium">
                 {opt}
               </button>
             ))}
@@ -130,9 +130,9 @@ export default function OnboardingChat({ onComplete }: { onComplete: (profile: a
               value={inputValue}
               onChange={e => setInputValue(e.target.value)}
               onKeyDown={e => e.key === "Enter" && handleNext()}
-              className="flex-1 glass rounded-full px-5 py-3.5 text-sm focus:outline-none focus:border-[#d9b45b]/60 text-white transition"
+              className="flex-1 input-soft rounded-full px-5 py-3.5 text-sm"
             />
-            <button onClick={() => handleNext()} className="btn-gold px-6 py-3.5 rounded-full text-sm font-bold">Go</button>
+            <button onClick={() => handleNext()} className="btn-primary px-6 py-3.5 rounded-full text-sm font-bold">Go</button>
           </div>
         )}
       </div>

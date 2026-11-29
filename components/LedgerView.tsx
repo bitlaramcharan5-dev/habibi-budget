@@ -167,56 +167,56 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
   const ready = !!pending || !!fileText || !!pastedSms.trim();
 
   return (
-    <div className="p-4 space-y-4 max-w-md mx-auto bg-[#050505] text-white">
-      <div>
-        <span className="text-[11px] text-zinc-500 uppercase font-semibold tracking-[0.25em]">Al-Daftari</span>
-        <h2 className="font-display text-xl font-bold tracking-tight">Import Statement Data</h2>
+    <div className="p-4 space-y-4 max-w-md mx-auto">
+      <div className="pt-1">
+        <p className="eyebrow">Every little thing, in one place</p>
+        <h2 className="font-display text-[26px] font-bold tracking-tight text-brand-ink mt-1">Your transactions</h2>
       </div>
-      <p className="text-xs text-zinc-400">
+      <p className="text-xs text-brand-muted">
         Drop your monthly statement (.pdf, .csv, .xlsx) or paste SMS alerts below. Files are decrypted and read on your device; only the extracted text goes to the AI.
       </p>
 
       {/* Manual entry */}
-      <div className="glass rounded-3xl p-4 space-y-2.5">
-        <div className="flex items-center space-x-2 text-xs text-zinc-400 font-semibold">
-          <Plus className="h-4 w-4 gold-text" />
+      <div className="card p-4 space-y-2.5">
+        <div className="flex items-center space-x-2 text-xs text-brand-ink font-semibold">
+          <Plus className="h-4 w-4 text-brand-mid" />
           <span>Add a transaction manually</span>
         </div>
         <input value={mMerchant} onChange={e => setMMerchant(e.target.value)} placeholder="Merchant (e.g., Talabat)"
-          className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2 text-xs outline-none focus:border-[#d9b45b]/50" />
+          className="w-full input-soft rounded-xl px-3 py-2 text-xs" />
         <div className="flex space-x-2">
           <input value={mAmount} onChange={e => setMAmount(e.target.value)} placeholder="Amount AED" type="number"
-            className="w-1/2 bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2 text-xs outline-none focus:border-[#d9b45b]/50" />
+            className="w-1/2 input-soft rounded-xl px-3 py-2 text-xs" />
           <input value={mDate} onChange={e => setMDate(e.target.value)} type="date"
-            className="w-1/2 bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2 text-xs outline-none focus:border-[#d9b45b]/50" />
+            className="w-1/2 input-soft rounded-xl px-3 py-2 text-xs" />
         </div>
         <select value={mCategory} onChange={e => setMCategory(e.target.value)}
-          className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2 text-xs outline-none focus:border-[#d9b45b]/50 text-zinc-300">
-          {CATEGORIES.map(c => <option key={c} value={c} className="bg-zinc-900">{c}</option>)}
+          className="w-full input-soft rounded-xl px-3 py-2 text-xs">
+          {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
         </select>
-        <button onClick={saveManual} className="w-full btn-gold py-2.5 rounded-xl text-xs font-bold">{editIndex !== null ? "Save Changes" : "Add Transaction"}</button>
+        <button onClick={saveManual} className="w-full btn-primary py-2.5 rounded-full text-xs font-bold">{editIndex !== null ? "Save Changes" : "Add Transaction"}</button>
         {editIndex !== null && (
-          <button onClick={() => { setEditIndex(null); setMMerchant(""); setMAmount(""); }} className="w-full text-[10px] text-zinc-500 hover:text-zinc-300 transition">Cancel edit</button>
+          <button onClick={() => { setEditIndex(null); setMMerchant(""); setMAmount(""); }} className="w-full text-[10px] text-brand-muted hover:text-brand-ink transition">Cancel edit</button>
         )}
       </div>
 
       {/* Transactions list */}
       {transactions.length > 0 && (
-        <div className="glass rounded-3xl p-4 space-y-2">
-          <p className="text-[11px] font-bold uppercase tracking-[0.25em] text-zinc-500">Your Transactions ({transactions.length})</p>
+        <div className="card p-4 space-y-2">
+          <p className="eyebrow">Your transactions ({transactions.length})</p>
           <div className="max-h-64 overflow-y-auto space-y-1.5">
             {transactions.map((t, i) => (
-              <div key={i} className="flex items-center justify-between bg-white/[0.03] border border-white/[0.06] rounded-xl px-3 py-2">
+              <div key={i} className="flex items-center justify-between bg-brand-mist border border-brand-line rounded-xl px-3 py-2">
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold truncate">{t.merchant}</p>
-                  <p className="text-[10px] text-zinc-500">{t.date} · {t.category}</p>
+                  <p className="text-xs font-semibold text-brand-ink truncate">{t.merchant}</p>
+                  <p className="text-[10px] text-brand-muted">{t.date} · {t.category}</p>
                 </div>
                 <div className="flex items-center space-x-2 shrink-0">
-                  <span className="text-xs font-bold gold-text">AED {Number(t.amount).toLocaleString()}</span>
-                  <button onClick={() => startEdit(i)} className="text-zinc-600 hover:text-[#e3c572] transition">
+                  <span className="text-xs font-bold text-brand-ink">AED {Number(t.amount).toLocaleString()}</span>
+                  <button onClick={() => startEdit(i)} className="text-brand-muted hover:text-brand-mid transition">
                     <Pencil className="h-3.5 w-3.5" />
                   </button>
-                  <button onClick={() => onDelete(i)} className="text-zinc-600 hover:text-rose-400 transition">
+                  <button onClick={() => onDelete(i)} className="text-brand-muted hover:text-rose-500 transition">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
@@ -226,28 +226,28 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
         </div>
       )}
 
-      <div className="glass border-dashed !border-white/[0.15] rounded-3xl p-8 text-center hover:border-[#d9b45b]/60 hover:bg-white/[0.05] transition cursor-pointer relative">
+      <div className="bg-brand-mist border border-dashed !border-brand-mid/40 rounded-3xl p-8 text-center hover:border-brand-mid hover:bg-brand-foam/50 transition cursor-pointer relative">
         <input
           type="file"
           accept=".pdf,.csv,.xlsx,.xls,.txt"
           onChange={handleFileChange}
           className="absolute inset-0 opacity-0 cursor-pointer"
         />
-        <div className="mx-auto w-12 h-12 rounded-2xl gold-ring flex items-center justify-center mb-3">
-          <Upload className="h-5 w-5 gold-text" />
+        <div className="mx-auto w-12 h-12 rounded-2xl bg-brand-foam flex items-center justify-center mb-3">
+          <Upload className="h-5 w-5 text-brand-mid" />
         </div>
-        <span className="text-xs text-zinc-300 font-medium">
+        <span className="text-xs text-brand-ink font-medium">
           {pending ? pending.name : "Select PDF, CSV or Excel document"}
         </span>
       </div>
 
       {isProtected && (
-        <div className="glass rounded-2xl p-4 space-y-2.5">
-          <div className="flex items-center space-x-2 text-xs text-amber-500 font-semibold">
+        <div className="card p-4 space-y-2.5">
+          <div className="flex items-center space-x-2 text-xs text-brand-gold font-semibold">
             <Lock className="h-4 w-4" />
             <span>Document Decryption Check Required</span>
           </div>
-          <p className="text-[11px] text-zinc-400">
+          <p className="text-[11px] text-brand-muted">
             If your bank PDF is secured, enter your decryption key below. It is used only on your device to open the file and is never stored or uploaded.
           </p>
           <input
@@ -255,13 +255,13 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
             placeholder="Statement Password"
             value={pdfPassword}
             onChange={(e) => setPdfPassword(e.target.value)}
-            className="w-full glass rounded-full px-4 py-2.5 text-xs focus:outline-none focus:border-[#d9b45b]/60 transition"
+            className="w-full input-soft rounded-full px-4 py-2.5 text-xs"
           />
         </div>
       )}
 
       <div className="space-y-2">
-        <div className="flex items-center space-x-2 text-xs text-zinc-500 font-semibold">
+        <div className="flex items-center space-x-2 text-xs text-brand-muted font-semibold">
           <ClipboardPaste className="h-4 w-4" />
           <span>Or paste bank SMS alerts / statement text</span>
         </div>
@@ -270,12 +270,12 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
           onChange={(e) => setPastedSms(e.target.value)}
           placeholder={"e.g. AED 45.00 spent at %CARIBOU COFFEE DIFC on 12-11-2026...\nAED 320.00 spent at TALABAT on 13-11-2026..."}
           rows={4}
-          className="w-full glass rounded-2xl px-4 py-3 text-xs focus:outline-none focus:border-[#d9b45b]/60 placeholder-zinc-600 transition"
+          className="w-full input-soft rounded-2xl px-4 py-3 text-xs"
         />
       </div>
 
       {error && (
-        <div className="bg-rose-500/10 border border-rose-500/25 rounded-2xl p-3 text-[11px] text-rose-300">
+        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 text-[11px] text-rose-600">
           {error}
         </div>
       )}
@@ -284,7 +284,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
         <button
           onClick={processFile}
           disabled={loading}
-          className="w-full btn-gold py-3.5 rounded-full text-xs font-bold flex items-center justify-center space-x-2"
+          className="w-full btn-primary py-3.5 rounded-full text-xs font-bold flex items-center justify-center space-x-2"
         >
           {loading ? (
             <span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
