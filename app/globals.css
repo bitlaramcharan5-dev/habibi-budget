@@ -3,8 +3,8 @@
 @tailwind utilities;
 
 html, body {
-  background: #050505;
-  color: #fff;
+  background: #E9F5EE;
+  color: #0C3B2E;
   font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -14,8 +14,8 @@ html, body {
 }
 
 ::selection {
-  background: rgba(217, 180, 91, 0.35);
-  color: #fff;
+  background: rgba(34, 181, 115, 0.25);
+  color: #093026;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -31,70 +31,98 @@ html, body {
   height: 5px;
 }
 ::-webkit-scrollbar-thumb {
-  background: #26262a;
+  background: #BFDCCC;
   border-radius: 999px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 
-/* Frosted glass surface */
-.glass {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+/* Small uppercase section label, Mexlo style */
+.eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #5F7D6E;
 }
 
-/* Champagne gold gradient text */
-.gold-text {
-  background: linear-gradient(115deg, #f9edd0 0%, #ecd28a 30%, #c9a24a 55%, #f2dda6 80%, #b08a35 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+/* Soft white card on mint */
+.card {
+  background: #FFFFFF;
+  border: 1px solid #DCEBE1;
+  border-radius: 24px;
+  box-shadow: 0 1px 2px rgba(12, 59, 46, 0.04);
 }
 
-/* Shimmering gold text for hero headlines */
-@keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-}
-.shimmer-text {
-  background: linear-gradient(115deg, #f9edd0 20%, #c9a24a 40%, #f9edd0 60%);
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: shimmer 5s linear infinite;
+/* Dark forest hero card */
+.hero-card {
+  background: linear-gradient(160deg, #10513D 0%, #0C3B2E 55%, #093026 100%);
+  color: #F4FAF6;
+  border-radius: 28px;
+  box-shadow: 0 18px 40px -22px rgba(12, 59, 46, 0.55);
 }
 
-/* Gradient gold hairline border around a dark card */
-.gold-ring {
-  background: linear-gradient(#0b0b0c, #0b0b0c) padding-box,
-    linear-gradient(135deg, rgba(247, 231, 180, 0.55), rgba(217, 180, 91, 0.16) 40%, rgba(255, 255, 255, 0.05) 70%, rgba(217, 180, 91, 0.35)) border-box;
-  border: 1px solid transparent;
+/* Primary dark green pill button */
+.btn-primary {
+  background: #0C3B2E;
+  color: #F4FAF6;
+  transition: background 0.2s ease, transform 0.15s ease;
+}
+.btn-primary:hover {
+  background: #10513D;
+}
+.btn-primary:active {
+  transform: scale(0.98);
+}
+.btn-primary:disabled {
+  background: #BFDCCC;
+  color: #E9F5EE;
 }
 
-.btn-gold {
-  background: linear-gradient(135deg, #f3dd9d, #d9b45b 45%, #a9822f);
-  color: #171207;
-  box-shadow: 0 8px 24px -8px rgba(217, 180, 91, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.5);
-  transition: filter 0.2s ease, transform 0.15s ease;
+/* Outlined secondary button */
+.btn-ghost {
+  background: #FFFFFF;
+  border: 1px solid #C4DECD;
+  color: #0C3B2E;
+  transition: background 0.2s ease, border-color 0.2s ease;
 }
-.btn-gold:hover {
-  filter: brightness(1.07);
-}
-.btn-gold:active {
-  transform: scale(0.97);
-}
-.btn-gold:disabled {
-  background: #26262a;
-  color: #6b6b70;
-  box-shadow: none;
+.btn-ghost:hover {
+  background: #F4FAF6;
+  border-color: #0C3B2E;
 }
 
-.glow-gold {
-  box-shadow: 0 0 70px -18px rgba(217, 180, 91, 0.45);
+/* Rounded input on white */
+.input-soft {
+  background: #FFFFFF;
+  border: 1px solid #DCEBE1;
+  color: #0C3B2E;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.input-soft::placeholder {
+  color: #93AC9E;
+}
+.input-soft:focus {
+  outline: none;
+  border-color: #1B9E62;
+  box-shadow: 0 0 0 3px rgba(27, 158, 98, 0.12);
+}
+
+/* Selectable chip */
+.chip {
+  background: #FFFFFF;
+  border: 1px solid #C4DECD;
+  color: #0C3B2E;
+  border-radius: 999px;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+.chip:hover {
+  border-color: #0C3B2E;
+}
+.chip-active {
+  background: #0C3B2E;
+  border-color: #0C3B2E;
+  color: #F4FAF6;
 }
 
 @keyframes fadeUp {
@@ -119,7 +147,8 @@ html, body {
 .typing-dot:nth-child(2) { animation-delay: 0.15s; }
 .typing-dot:nth-child(3) { animation-delay: 0.3s; }
 
-/* Ambient radial glow behind hero elements */
-.palm-glow {
-  background: radial-gradient(circle at 50% 40%, rgba(217, 180, 91, 0.22), transparent 65%);
+/* Mascot orb, soft green glow */
+.orb {
+  background: radial-gradient(circle at 35% 30%, #DFF7E7 0%, #8FDCAE 45%, #22B573 80%, #128A50 100%);
+  box-shadow: 0 14px 34px -12px rgba(27, 158, 98, 0.55), inset 0 2px 6px rgba(255, 255, 255, 0.6);
 }

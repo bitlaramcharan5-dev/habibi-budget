@@ -9,7 +9,7 @@ import DashboardView from "@/components/DashboardView";
 import ChatHubView from "@/components/ChatHubView";
 import LedgerView from "@/components/LedgerView";
 import WealthWallView from "@/components/WealthWallView";
-import { LayoutDashboard, MessageSquareCode, Receipt, Landmark, LogOut } from "lucide-react";
+import { LayoutDashboard, MessageSquareCode, Receipt, Landmark, LogOut, Sparkles } from "lucide-react";
 
 type ActiveTab = "oasis" | "majlis" | "ledger" | "wealth";
 
@@ -194,8 +194,8 @@ export default function Home() {
 
   if (loading) {
     return (
-      <div className="flex h-screen bg-black items-center justify-center text-white">
-        <span className="animate-spin h-6 w-6 border-2 border-emerald-500 border-t-transparent rounded-full" />
+      <div className="flex h-screen bg-brand-mint items-center justify-center text-brand-ink">
+        <span className="animate-spin h-6 w-6 border-2 border-brand-mid border-t-transparent rounded-full" />
       </div>
     );
   }
@@ -210,18 +210,25 @@ export default function Home() {
   }
 
   return (
-    <div className="flex flex-col h-screen bg-[#050505] text-white justify-between max-w-md mx-auto">
+    <div className="flex flex-col h-screen bg-brand-mint text-brand-ink justify-between max-w-md mx-auto">
+      {/* Demo notice strip */}
+      {demoMode && (
+        <div className="bg-brand-foam text-brand-ink text-[10px] font-semibold tracking-[0.14em] uppercase text-center py-1.5 px-3">
+          Demo mode · Sample data on this device only · Not real finances
+        </div>
+      )}
+
       {/* Scrollable View Area */}
       <div className="flex-1 overflow-y-auto pb-20">
         {activeTab === "oasis" && (
           <>
             {insight && (
-              <div className="mx-4 mt-3 px-4 py-3 rounded-2xl glass border border-white/[0.08] flex items-start space-x-2">
-                <span className="gold-text text-sm">✦</span>
-                <p className="text-[12px] text-zinc-300 leading-snug"><span className="gold-text font-semibold">Insight: </span>{insight}</p>
+              <div className="mx-4 mt-3 px-4 py-3 card flex items-start space-x-2">
+                <Sparkles className="h-4 w-4 text-brand-mid shrink-0 mt-[1px]" />
+                <p className="text-[12px] text-brand-ink/80 leading-snug"><span className="font-semibold text-brand-ink">Insight: </span>{insight}</p>
               </div>
             )}
-            <DashboardView profile={profile} transactions={transactions} />
+            <DashboardView profile={profile} transactions={transactions} onGoLedger={() => setActiveTab("ledger")} />
           </>
         )}
         {activeTab === "majlis" && <ChatHubView userProfile={profile} transactions={transactions} userId={userId} demoMode={demoMode} />}
@@ -229,46 +236,46 @@ export default function Home() {
         {activeTab === "wealth" && <WealthWallView userProfile={profile} />}
       </div>
 
-      {/* OLED Minimalist Bottom Navigation Bar */}
-      <nav className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-black/60 backdrop-blur-xl border-t border-white/[0.08] py-3 px-6 flex justify-between items-center z-50">
+      {/* Bottom Navigation Bar */}
+      <nav className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white/85 backdrop-blur-xl border-t border-brand-line py-2.5 px-6 flex justify-between items-center z-50">
         <button
           onClick={() => setActiveTab("oasis")}
-          className={`flex flex-col items-center space-y-1 ${activeTab === "oasis" ? "text-[#e3c572]" : "text-zinc-600"}`}
+          className={`flex flex-col items-center space-y-0.5 ${activeTab === "oasis" ? "text-brand-ink" : "text-[#9AB3A6]"}`}
         >
           <LayoutDashboard className="h-5 w-5" />
-          <span className="text-[10px] font-bold uppercase">Oasis</span>
+          <span className="text-[10px] font-semibold">Oasis</span>
         </button>
 
         <button
           onClick={() => setActiveTab("majlis")}
-          className={`flex flex-col items-center space-y-1 ${activeTab === "majlis" ? "text-[#e3c572]" : "text-zinc-600"}`}
+          className={`flex flex-col items-center space-y-0.5 ${activeTab === "majlis" ? "text-brand-ink" : "text-[#9AB3A6]"}`}
         >
           <MessageSquareCode className="h-5 w-5" />
-          <span className="text-[10px] font-bold uppercase">Majlis</span>
+          <span className="text-[10px] font-semibold">Majlis</span>
         </button>
 
         <button
           onClick={() => setActiveTab("ledger")}
-          className={`flex flex-col items-center space-y-1 ${activeTab === "ledger" ? "text-[#e3c572]" : "text-zinc-600"}`}
+          className={`flex flex-col items-center space-y-0.5 ${activeTab === "ledger" ? "text-brand-ink" : "text-[#9AB3A6]"}`}
         >
           <Receipt className="h-5 w-5" />
-          <span className="text-[10px] font-bold uppercase">Ledger</span>
+          <span className="text-[10px] font-semibold">Ledger</span>
         </button>
 
         <button
           onClick={() => setActiveTab("wealth")}
-          className={`flex flex-col items-center space-y-1 ${activeTab === "wealth" ? "text-[#e3c572]" : "text-zinc-600"}`}
+          className={`flex flex-col items-center space-y-0.5 ${activeTab === "wealth" ? "text-brand-ink" : "text-[#9AB3A6]"}`}
         >
           <Landmark className="h-5 w-5" />
-          <span className="text-[10px] font-bold uppercase">Wealth</span>
+          <span className="text-[10px] font-semibold">Wealth</span>
         </button>
 
         <button
           onClick={handleSignOut}
-          className="flex flex-col items-center space-y-1 text-zinc-600 hover:text-rose-400 transition"
+          className="flex flex-col items-center space-y-0.5 text-[#9AB3A6] hover:text-rose-500 transition"
         >
           <LogOut className="h-5 w-5" />
-          <span className="text-[10px] font-bold uppercase">Sign out</span>
+          <span className="text-[10px] font-semibold">Sign out</span>
         </button>
       </nav>
     </div>
