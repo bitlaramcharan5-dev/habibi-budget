@@ -1,0 +1,154 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body {
+  background: #E9F5EE;
+  color: #0C3B2E;
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-display), var(--font-inter), system-ui, sans-serif;
+}
+
+::selection {
+  background: rgba(34, 181, 115, 0.25);
+  color: #093026;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-thumb {
+  background: #BFDCCC;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Small uppercase section label, Mexlo style */
+.eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #5F7D6E;
+}
+
+/* Soft white card on mint */
+.card {
+  background: #FFFFFF;
+  border: 1px solid #DCEBE1;
+  border-radius: 24px;
+  box-shadow: 0 1px 2px rgba(12, 59, 46, 0.04);
+}
+
+/* Dark forest hero card */
+.hero-card {
+  background: linear-gradient(160deg, #10513D 0%, #0C3B2E 55%, #093026 100%);
+  color: #F4FAF6;
+  border-radius: 28px;
+  box-shadow: 0 18px 40px -22px rgba(12, 59, 46, 0.55);
+}
+
+/* Primary dark green pill button */
+.btn-primary {
+  background: #0C3B2E;
+  color: #F4FAF6;
+  transition: background 0.2s ease, transform 0.15s ease;
+}
+.btn-primary:hover {
+  background: #10513D;
+}
+.btn-primary:active {
+  transform: scale(0.98);
+}
+.btn-primary:disabled {
+  background: #BFDCCC;
+  color: #E9F5EE;
+}
+
+/* Outlined secondary button */
+.btn-ghost {
+  background: #FFFFFF;
+  border: 1px solid #C4DECD;
+  color: #0C3B2E;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.btn-ghost:hover {
+  background: #F4FAF6;
+  border-color: #0C3B2E;
+}
+
+/* Rounded input on white */
+.input-soft {
+  background: #FFFFFF;
+  border: 1px solid #DCEBE1;
+  color: #0C3B2E;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.input-soft::placeholder {
+  color: #93AC9E;
+}
+.input-soft:focus {
+  outline: none;
+  border-color: #1B9E62;
+  box-shadow: 0 0 0 3px rgba(27, 158, 98, 0.12);
+}
+
+/* Selectable chip */
+.chip {
+  background: #FFFFFF;
+  border: 1px solid #C4DECD;
+  color: #0C3B2E;
+  border-radius: 999px;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+.chip:hover {
+  border-color: #0C3B2E;
+}
+.chip-active {
+  background: #0C3B2E;
+  border-color: #0C3B2E;
+  color: #F4FAF6;
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+.fade-up {
+  animation: fadeUp 0.5s cubic-bezier(0.21, 0.9, 0.35, 1) both;
+}
+.fade-up-1 { animation-delay: 0.05s; }
+.fade-up-2 { animation-delay: 0.12s; }
+.fade-up-3 { animation-delay: 0.19s; }
+.fade-up-4 { animation-delay: 0.26s; }
+
+@keyframes pulseDot {
+  0%, 100% { opacity: 0.25; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(-3px); }
+}
+.typing-dot {
+  animation: pulseDot 1s infinite;
+}
+.typing-dot:nth-child(2) { animation-delay: 0.15s; }
+.typing-dot:nth-child(3) { animation-delay: 0.3s; }
+
+/* Mascot orb, soft green glow */
+.orb {
+  background: radial-gradient(circle at 35% 30%, #DFF7E7 0%, #8FDCAE 45%, #22B573 80%, #128A50 100%);
+  box-shadow: 0 14px 34px -12px rgba(27, 158, 98, 0.55), inset 0 2px 6px rgba(255, 255, 255, 0.6);
+}
