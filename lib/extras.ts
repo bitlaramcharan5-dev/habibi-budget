@@ -1,0 +1,30 @@
+// Small on-device stores: bills, goals, notification settings, chat style, notification inbox.
+import type { Bill } from "./finance";
+
+export interface Goal { name: string; target: number; saved: number; emoji?: string }
+export interface NotifPrefs { rent: boolean; bills: boolean; subscriptions: boolean; goals: boolean; nudges: boolean }
+export interface InboxItem { id: string; kind: keyof NotifPrefs; title: string; body: string; at: string; read: boolean }
+
+const K = { bills: "habibi_bills", goals: "habibi_sprints", prefs: "habibi_notif_prefs", inbox: "habibi_inbox", sent: "habibi_notified" };
+
+function get<T>(key: string, fallback: T): T {
+  try { const r = window.localStorage.getItem(key); return r ? (JSON.parse(r) as T) : fallback; } catch { return fallback; }
+}
+function set(key: string, v: any) { try { window.localStorage.setItem(key, JSON.stringify(v)); } catch {} }
+
+export const extras = {
+  bills: (): Bill[] => get<Bill[]>(K.bills, []),
+  saveBills: (b: Bill[]) => set(K.bills, b),
+  goals: (): Goal[] => get<Goal[]>(K.goals, []),
+  saveGoals: (g: Goal[]) => set(K.goals, g),
+  prefs: (): NotifPrefs => ({ rent: true, bills: true, subscriptions: true, goals: true, nudges: true, ...get<Partial<NotifPrefs>>(K.prefs, {}) }),
+  savePrefs: (p: NotifPrefs) => set(K.prefs, p),
+  inbox: (): InboxItem[] => get<InboxItem[]>(K.inbox, []),
+  saveInbox: (i: InboxItem[]) => set(K.inbox, i.slice(0, 60)),
+  sent: (): Record<string, string> => get<Record<string, string>>(K.sent, {}),
+  saveSent: (s: Record<string, string>) => set(K.sent, s),
+  clearAll() { Object.values(K).forEach(k => { try { window.localStorage.removeItem(k); } catch {} }); }
+};
+
+// Words that suggest a bill is a subscription (so the "Subscriptions" switch controls it).
+export const isSubscriptionName = (n: string) => /netflix|spotify|shahid|anghami|disney|osn|youtube|icloud|apple|google|prime|chatgpt|subscription|gym|membership|adobe|microsoft/i.test(n);

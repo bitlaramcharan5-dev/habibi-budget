@@ -1,160 +1,86 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { UserProfile } from "@/lib/agents";
-import { TrendingUp, Gem, ShieldPlus, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Target, Receipt, Coins } from "lucide-react";
+import { Bill, aed } from "@/lib/finance";
+import { Goal, extras } from "@/lib/extras";
+import { Progress, EmptyState } from "@/components/ui";
 
-type Sprint = { name: string; target: number; saved: number };
-const SPRINTS_KEY = "habibi_sprints";
+const EMOJIS = ["🎯", "✈️", "💻", "🏠", "🚗", "💍", "🎓", "🛟"];
 
-function loadSprints(): Sprint[] {
-  try {
-    const raw = window.localStorage.getItem(SPRINTS_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch { return []; }
-}
-
-export default function WealthWallView({ userProfile }: { userProfile: UserProfile }) {
+export default function WealthWallView({ goals, bills, onGoals, onBills }: { goals: Goal[]; bills: Bill[]; onGoals: (g: Goal[]) => void; onBills: (b: Bill[]) => void }) {
+  const [gName, setGName] = useState(""); const [gTarget, setGTarget] = useState(""); const [gSaved, setGSaved] = useState(""); const [gEmoji, setGEmoji] = useState("🎯");
+  const [bName, setBName] = useState(""); const [bAmount, setBAmount] = useState(""); const [bDay, setBDay] = useState("1");
+  const [add, setAdd] = useState<Record<number, string>>({});
   const [goldAed, setGoldAed] = useState<number | null>(null);
-  const [goldLive, setGoldLive] = useState(false);
-  const [sprints, setSprints] = useState<Sprint[]>([]);
-  const [name, setName] = useState("");
-  const [target, setTarget] = useState("");
-  const [saved, setSaved] = useState("");
 
   useEffect(() => {
-    setSprints(loadSprints());
-    let cancelled = false;
-    fetch("https://api.gold-api.com/price/XAU")
-      .then(r => r.json())
-      .then(d => {
-        if (cancelled) return;
-        const usdOz = Number(d?.price);
-        if (usdOz > 0) {
-          setGoldAed((usdOz * 3.6725) / 31.1035); // USD/oz -> AED/gram, 24K
-          setGoldLive(true);
-        }
-      })
-      .catch(() => {});
-    return () => { cancelled = true; };
+    let off = false;
+    fetch("https://api.gold-api.com/price/XAU").then(r => r.json()).then(d => { const usd = Number(d?.price); if (!off && usd > 0) setGoldAed((usd * 3.6725) / 31.1035); }).catch(() => {});
+    return () => { off = true; };
   }, []);
 
-  const persist = (list: Sprint[]) => {
-    setSprints(list);
-    window.localStorage.setItem(SPRINTS_KEY, JSON.stringify(list));
+  const addGoal = () => {
+    const t = Number(gTarget), s = Number(gSaved || 0);
+    if (!gName.trim() || !(t > 0)) return;
+    onGoals([...goals, { name: gName.trim(), target: t, saved: Math.max(0, s), emoji: gEmoji }]);
+    setGName(""); setGTarget(""); setGSaved("");
   };
-
-  const addSprint = () => {
-    const t = Number(target), s = Number(saved || 0);
-    if (!name.trim() || !(t > 0)) return;
-    persist([...sprints, { name: name.trim(), target: t, saved: Math.max(0, s) }]);
-    setName(""); setTarget(""); setSaved("");
+  const topUp = (i: number) => {
+    const v = Number(add[i]); if (!(v > 0)) return;
+    onGoals(goals.map((g, k) => k === i ? { ...g, saved: g.saved + v } : g)); setAdd({ ...add, [i]: "" });
+  };
+  const addBill = () => {
+    const a = Number(bAmount), d = Math.min(28, Math.max(1, Number(bDay) || 1));
+    if (!bName.trim() || !(a > 0)) return;
+    onBills([...bills, { name: bName.trim(), amount: a, day: d }]); setBName(""); setBAmount("");
   };
 
   return (
-    <div className="p-4 space-y-5 max-w-md mx-auto">
-      <div className="fade-up pt-1">
-        <p className="eyebrow">Al-Majd</p>
-        <h1 className="font-display text-[26px] font-bold tracking-tight text-brand-ink mt-1">The Wealth Wall</h1>
-      </div>
+    <div className="p-4 space-y-5 max-w-md mx-auto tab-enter">
+      <div className="pt-1"><p className="eyebrow">Plan ahead</p><h1 className="font-display text-[28px] font-extrabold tracking-tight mt-1">Goals and bills</h1></div>
 
-      {/* Gold Tracker Widget */}
-      <div className="hero-card p-5 space-y-4 fade-up fade-up-1">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            <Gem className="text-brand-gold h-5 w-5" />
-            <span className="text-xs font-bold text-white/70">Dubai Gold Souk Ticker</span>
-          </div>
-          <span className="text-[10px] bg-white/10 text-brand-gold px-2.5 py-1 rounded-full font-bold">24K Gold</span>
-        </div>
-        <div className="flex justify-between items-end">
-          <div>
-            <p className="font-display text-3xl font-bold tracking-tight text-brand-gold">
-              AED {goldAed ? goldAed.toFixed(2) : "312.45"} <span className="text-xs text-white/50">/ gram</span>
-            </p>
-            <p className="text-[10px] text-white/50 mt-1">
-              {goldLive ? "Live spot price (XAU/USD) converted to AED per gram" : "Offline estimate - live price unavailable"}
-            </p>
-          </div>
-          {goldLive && (
-            <div className="bg-[#8FDCAE]/15 border border-[#8FDCAE]/30 px-2.5 py-1 rounded-xl text-xs font-bold text-[#8FDCAE]">
-              LIVE
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Saving Goals Trackers */}
       <div className="space-y-3">
-        <p className="eyebrow">Active saving sprints</p>
-        {sprints.length === 0 && (
-          <p className="text-[11px] text-brand-muted">No sprints yet. Add your first goal below.</p>
+        <div className="flex items-center gap-2"><Target className="h-4 w-4 text-brand-mid" /><p className="font-display text-lg font-extrabold">Goals</p></div>
+        {goals.length === 0 && <EmptyState emoji="🎯" title="No goals yet" body="Pick something you want. We will show your progress and remind you to top it up." />}
+        {goals.map((g, i) => (
+          <div key={i} className="card p-4 space-y-2.5 fade-up">
+            <div className="flex justify-between items-center"><p className="text-sm font-bold">{g.emoji || "🎯"} {g.name}</p><button onClick={() => onGoals(goals.filter((_, k) => k !== i))} className="text-brand-muted hover:text-brand-coral" aria-label="Delete goal"><Trash2 className="h-4 w-4" /></button></div>
+            <Progress pct={g.target ? (g.saved / g.target) * 100 : 0} />
+            <div className="flex justify-between text-[11px] text-brand-muted"><span>{aed(g.saved)} saved</span><span>{Math.round(g.target ? (g.saved / g.target) * 100 : 0)}% of {aed(g.target)}</span></div>
+            <div className="flex gap-2"><input type="number" inputMode="decimal" value={add[i] || ""} onChange={e => setAdd({ ...add, [i]: e.target.value })} placeholder="Add savings, AED" className="flex-1 input-soft rounded-full px-4 py-2.5 text-xs" /><button onClick={() => topUp(i)} className="btn-primary rounded-full px-4 text-xs font-bold">Add</button></div>
+          </div>
+        ))}
+        <div className="card p-4 space-y-2.5">
+          <p className="text-xs font-bold">New goal</p>
+          <div className="flex gap-1.5 flex-wrap">{EMOJIS.map(e => <button key={e} onClick={() => setGEmoji(e)} className={`w-9 h-9 rounded-xl text-lg ${gEmoji === e ? "bg-brand-foam ring-2 ring-brand-mid" : "bg-brand-mist"}`}>{e}</button>)}</div>
+          <input value={gName} onChange={e => setGName(e.target.value)} placeholder="What for? e.g. Trip home" className="w-full input-soft rounded-2xl px-4 py-3 text-sm" />
+          <div className="flex gap-2"><input value={gTarget} onChange={e => setGTarget(e.target.value)} type="number" inputMode="decimal" placeholder="Target AED" className="w-1/2 input-soft rounded-2xl px-4 py-3 text-sm" /><input value={gSaved} onChange={e => setGSaved(e.target.value)} type="number" inputMode="decimal" placeholder="Saved so far" className="w-1/2 input-soft rounded-2xl px-4 py-3 text-sm" /></div>
+          <button onClick={addGoal} className="w-full btn-primary rounded-full py-3 text-xs font-bold flex items-center justify-center gap-1.5"><Plus className="h-4 w-4" />Add goal</button>
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <div className="flex items-center gap-2"><Receipt className="h-4 w-4 text-brand-gold" /><p className="font-display text-lg font-extrabold">Bills and subscriptions</p></div>
+        {bills.length === 0 && <EmptyState emoji="🧾" title="No bills added" body="Add DEWA, mobile, Netflix, your gym. We remind you 3 days before each one." />}
+        {bills.length > 0 && (
+          <div className="card divide-y divide-brand-line">
+            {bills.map((b, i) => (
+              <div key={i} className="flex items-center justify-between px-4 py-3"><div><p className="text-[13px] font-bold">{b.name}</p><p className="text-[11px] text-brand-muted">Every month on day {b.day}</p></div><div className="flex items-center gap-3"><span className="text-[13px] font-extrabold">{aed(b.amount)}</span><button onClick={() => onBills(bills.filter((_, k) => k !== i))} className="text-brand-muted hover:text-brand-coral" aria-label="Delete bill"><Trash2 className="h-4 w-4" /></button></div></div>
+            ))}
+          </div>
         )}
-        {sprints.map((sp, i) => {
-          const pct = Math.min(100, sp.target > 0 ? (sp.saved / sp.target) * 100 : 0);
-          return (
-            <div key={i} className="card p-5 space-y-3">
-              <div className="flex justify-between text-xs items-center">
-                <span className="font-bold text-brand-ink">{sp.name}</span>
-                <span className="text-brand-muted flex items-center space-x-2">
-                  <span>AED {sp.saved.toLocaleString()} / AED {sp.target.toLocaleString()}</span>
-                  <button onClick={() => persist(sprints.filter((_, j) => j !== i))} className="text-brand-muted hover:text-rose-500 transition">
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </span>
-              </div>
-              <div className="w-full bg-brand-foam rounded-full h-1.5">
-                <div className="h-1.5 rounded-full bg-gradient-to-r from-brand-bright to-brand-mid" style={{ width: `${pct}%` }}></div>
-              </div>
-              <div className="flex space-x-2">
-                {[100, 500].map(amt => (
-                  <button
-                    key={amt}
-                    onClick={() => persist(sprints.map((x, j) => j === i ? { ...x, saved: Math.min(x.target, x.saved + amt) } : x))}
-                    className="text-[10px] chip px-2.5 py-1 font-bold"
-                  >
-                    + AED {amt}
-                  </button>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-        <div className="card p-4 space-y-2">
-          <input value={name} onChange={e => setName(e.target.value)} placeholder="Goal name (e.g., Next Flight Home)"
-            className="w-full input-soft rounded-xl px-3 py-2 text-xs" />
-          <div className="flex space-x-2">
-            <input value={target} onChange={e => setTarget(e.target.value)} placeholder="Target AED" type="number"
-              className="w-1/2 input-soft rounded-xl px-3 py-2 text-xs" />
-            <input value={saved} onChange={e => setSaved(e.target.value)} placeholder="Saved so far" type="number"
-              className="w-1/2 input-soft rounded-xl px-3 py-2 text-xs" />
-          </div>
-          <button onClick={addSprint} className="w-full btn-primary py-2 rounded-full text-xs font-bold flex items-center justify-center space-x-1">
-            <Plus className="h-3.5 w-3.5" /><span>Add Sprint</span>
-          </button>
+        <div className="card p-4 space-y-2.5">
+          <p className="text-xs font-bold">Add a bill</p>
+          <input value={bName} onChange={e => setBName(e.target.value)} placeholder="Name, e.g. DEWA or Netflix" className="w-full input-soft rounded-2xl px-4 py-3 text-sm" />
+          <div className="flex gap-2"><input value={bAmount} onChange={e => setBAmount(e.target.value)} type="number" inputMode="decimal" placeholder="Amount AED" className="w-1/2 input-soft rounded-2xl px-4 py-3 text-sm" /><input value={bDay} onChange={e => setBDay(e.target.value)} type="number" min={1} max={28} placeholder="Day of month" className="w-1/2 input-soft rounded-2xl px-4 py-3 text-sm" /></div>
+          <button onClick={addBill} className="w-full btn-ghost rounded-full py-3 text-xs font-bold flex items-center justify-center gap-1.5"><Plus className="h-4 w-4" />Add bill</button>
         </div>
       </div>
 
-      {/* Sheikh Investments Hub */}
-      <div className="space-y-3">
-        <p className="eyebrow">Wealth Sheikh suggestions</p>
-        <div className="card p-5 space-y-4">
-          <div className="flex items-start space-x-3">
-            <TrendingUp className="text-brand-mid h-5 w-5 mt-1 shrink-0" />
-            <div>
-              <p className="text-xs font-bold text-brand-ink">Passive Compound Allocations</p>
-              <p className="text-[11px] text-brand-muted mt-0.5">Automate small recurring transfers into local assets like Sarwa, or allocate directly into local DFM giants (DEWA, Salik) for quarterly dividend payouts.</p>
-            </div>
-          </div>
-          <div className="flex items-start space-x-3 border-t border-brand-line pt-3">
-            <ShieldPlus className="text-brand-mid h-5 w-5 mt-1 shrink-0" />
-            <div>
-              <p className="text-xs font-bold text-brand-ink">Inshallah Emergency Buffer</p>
-              <p className="text-[11px] text-brand-muted mt-0.5">Your monthly goal is to lock away AED {((userProfile?.salary_aed || 15000) * 0.15).toLocaleString()} to build a bulletproof 3-month safety margin.</p>
-            </div>
-          </div>
-        </div>
-      </div>
+      {goldAed && (
+        <div className="card-tint p-4 flex items-center gap-3"><div className="w-10 h-10 rounded-2xl bg-white flex items-center justify-center"><Coins className="h-5 w-5 text-brand-gold" /></div><div><p className="text-[10px] font-bold uppercase tracking-wider text-brand-muted">Gold, 24K per gram</p><p className="font-display font-extrabold">{aed(goldAed)}</p></div><p className="ml-auto text-[10px] text-brand-muted max-w-[110px] text-right">Live price for reference only. Not advice.</p></div>
+      )}
     </div>
   );
 }

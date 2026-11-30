@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Groq } from "groq-sdk";
+import { CATEGORIES, normalizeCategory } from "@/lib/categories";
 
 function getGroq(): Groq {
   return new Groq({ apiKey: process.env.GROQ_API_KEY });
@@ -93,7 +94,7 @@ export async function POST(req: NextRequest) {
       ${pdfPassword ? "Note: This content has been successfully decrypted using the provided file access key." : ""}
 
       Extract and return a raw JSON array containing transactions with these exact keys:
-      "merchant" (string), "amount" (signed number in AED: money LEAVING the account - purchases, debits, fees - is NEGATIVE; money COMING IN - salary credits, deposits, refunds - is POSITIVE), "category" (exactly one of: 'Rent', 'Bills', 'Groceries', 'Dining', 'Food Delivery', 'Transport', 'Remittance', 'Debt', 'BNPL', 'Luxury', 'Salary', 'Other'. NEVER use the merchant name as the category. Talabat/Noon Food/Deliveroo are 'Food Delivery'; restaurants and brunches are 'Dining'; DEWA/SEWA/telecom are 'Bills'; Salik/fuel/taxi/metro are 'Transport'; use 'Salary' for salary/income credits), and "date" (YYYY-MM-DD).
+      "merchant" (string), "amount" (signed number in AED: money LEAVING the account - purchases, debits, fees - is NEGATIVE; money COMING IN - salary credits, deposits, refunds - is POSITIVE), "category" (best guess from exactly this list: ${CATEGORIES.join(", ")}. NEVER use the merchant name as the category. Store names, POS terminals, malls and designer boutiques are Shopping categories; Talabat/Deliveroo are Food Delivery; Netflix is Streaming; Noon/Amazon are Online Shopping; salary credits are Salary), and "date" (YYYY-MM-DD).
       Do not output markdown code blocks, do not output any surrounding text or reasoning. Return ONLY the valid JSON array. Keep "merchant" short (under 40 characters).
     `;
 
@@ -119,7 +120,7 @@ export async function POST(req: NextRequest) {
 
     // De-duplicate transactions seen at chunk boundaries.
     const seen = new Set<string>();
-    const transactions = all.filter(t => {
+    const transactions = all.map(t => { const mk = String(t.merchant).toLowerCase().slice(0, 12); const line = fileContent.split(/\r?\n/).find((l: string) => l.toLowerCase().includes(mk)) || ""; const category = /\b(salary|payroll|wps)\b/i.test(line) ? "Salary" : normalizeCategory(String(t.merchant), String(t.category || "")); const inc = ["Salary","Freelance & Side Income","Bonus","Refunds & Cashback","Family Support Received","Other Income"].includes(category); return { ...t, category, amount: inc ? Math.abs(Number(t.amount)) : Number(t.amount) }; }).filter(t => {
       const k = `${t.merchant}|${t.amount}|${t.date}`;
       if (seen.has(k)) return false;
       seen.add(k);
@@ -135,3 +136,4 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
+

@@ -1,149 +1,179 @@
 "use client";
 
-import { TrendingUp, Award, Hourglass, AlertTriangle, ShieldCheck, Plus, Upload } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Plus, Upload, Bell, Sparkles, CalendarClock, Target, TrendingDown, Wallet, ShieldCheck, AlertTriangle, ChevronRight, Check } from "lucide-react";
+import { Profile, Tx, Bill, monthFacts, rentFacts, canAfford, extractAmount, nudges, upcoming, personaInfo, aed, fmt, CATEGORY_EMOJI, CATEGORY_COLOR, isIncome, spendOf, habibiScore } from "@/lib/finance";
+import { Goal } from "@/lib/extras";
+import { CountUp, Progress, EmptyState } from "@/components/ui";
 
-interface Profile {
-  full_name: string;
-  salary_aed: number;
-  tier: string;
-  habibi_score: number;
-  rent_amount: number;
-  rent_cheques?: number;
-}
+export default function DashboardView({ profile, transactions, bills, goals, unread, onBell, onGoLedger, onGoGoals, onOpenTour, showTourCard, onDismissTour }: {
+  profile: Profile; transactions: Tx[]; bills: Bill[]; goals: Goal[]; unread: number; onBell: () => void; onGoLedger: () => void; onGoGoals: () => void; onOpenTour: () => void; showTourCard: boolean; onDismissTour: () => void;
+}) {
+  const f = useMemo(() => monthFacts(profile, transactions, bills), [profile, transactions, bills]);
+  const rent = useMemo(() => rentFacts(profile), [profile]);
+  const info = personaInfo(profile);
+  const tips = useMemo(() => nudges(profile, transactions, bills), [profile, transactions, bills]);
+  const soon = useMemo(() => upcoming(profile, bills), [profile, bills]);
+  const [q, setQ] = useState("");
+  const [res, setRes] = useState<ReturnType<typeof canAfford> | null>(null);
+  const firstName = (profile.full_name || "there").split(" ")[0];
+  const netFlow = f.statedIncome - f.spentTotal;
+  const score = habibiScore(profile, transactions, bills);
+  const maxCat = Math.max(1, ...f.categories.map(c => Math.max(c.total, c.planned || 0)));
+  const monthlySave = Math.max(0, f.safeLeft > 0 ? Math.round(f.safeLeft * 0.3) : 0);
 
-// Signed-amount tolerant: credits are positive rows in a money-in category;
-// everything else counts as spend by absolute value either way.
-const CREDIT_CATEGORY = /salary|income|refund|deposit|credited/i;
-const isCredit = (t: any) => Number(t.amount) > 0 && CREDIT_CATEGORY.test(String(t.category || ""));
-
-function nextRent(rentAmount: number, cheques?: number): { main: string; sub: string } {
-  if (!rentAmount) return { main: "Not set", sub: "Add housing in onboarding" };
-  const n = cheques && cheques > 0 ? cheques : 1;
-  const step = 12 / n;
-  const now = new Date();
-  let due: Date | null = null;
-  for (let k = 0; k < n; k++) {
-    const d = new Date(now.getFullYear(), k * step, 1);
-    if (d.getTime() > now.getTime()) { due = d; break; }
-  }
-  if (!due) due = new Date(now.getFullYear() + 1, 0, 1);
-  const days = Math.ceil((due.getTime() - now.getTime()) / 86400000);
-  const per = Math.round(rentAmount / n).toLocaleString();
-  const dateStr = due.toLocaleDateString("en-AE", { day: "numeric", month: "short" });
-  return { main: `${days}d`, sub: `${dateStr} · AED ${per} cheque` };
-}
-
-export default function DashboardView({ profile, transactions, onGoLedger }: { profile: Profile; transactions: any[]; onGoLedger?: () => void }) {
-  const totalSpend = transactions.reduce((acc, t) => acc + (isCredit(t) ? 0 : Math.abs(Number(t.amount) || 0)), 0);
-  const creditTotal = transactions.reduce((acc, t) => acc + (isCredit(t) ? Number(t.amount) : 0), 0);
-  const netFlow = profile.salary_aed + creditTotal - totalSpend;
-  const rent = nextRent(profile.rent_amount, profile.rent_cheques);
-  const firstName = (profile.full_name || "Habibi").split(" ")[0];
+  const check = () => {
+    const amt = extractAmount(q);
+    if (amt) setRes(canAfford(profile, transactions, amt, bills));
+  };
 
   return (
-    <div className="p-4 space-y-5 max-w-md mx-auto">
-      {/* Header, Mexlo style */}
-      <div className="flex justify-between items-start fade-up pt-1">
+    <div className="p-4 space-y-5 max-w-md mx-auto tab-enter">
+      <div className="flex justify-between items-start pt-1">
         <div>
-          <p className="eyebrow">Your money, a little clearer</p>
-          <h1 className="font-display text-[28px] font-bold tracking-tight text-brand-ink mt-1">Hey, {firstName}</h1>
-          <p className="text-xs text-brand-muted mt-1">Small steps today. More barakah tomorrow.</p>
+          <p className="eyebrow">{info.emoji} {info.plan}</p>
+          <h1 className="font-display text-[28px] font-extrabold tracking-tight mt-1">Hey, {firstName}</h1>
+          <p className="text-xs text-brand-muted mt-1 max-w-[230px]">{info.tagline}</p>
         </div>
-        <span className="chip text-[10px] px-3 py-1.5 font-bold tracking-wider mt-2">
-          {profile.tier} TIER
-        </span>
+        <button onClick={onBell} className="relative w-11 h-11 rounded-full btn-ghost flex items-center justify-center mt-1" aria-label="Notifications">
+          <Bell className="h-5 w-5" />
+          {unread > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-brand-coral text-white text-[10px] font-bold flex items-center justify-center scale-in">{unread}</span>}
+        </button>
       </div>
 
-      {/* Dark green hero card */}
-      <div className="hero-card p-6 space-y-2 relative overflow-hidden fade-up fade-up-1">
-        <div className="absolute top-0 right-0 p-4 opacity-[0.08]">
-          <TrendingUp className="w-24 h-24" />
+      {showTourCard && (
+        <div className="card-tint p-4 flex items-center gap-3 fade-up">
+          <span className="text-2xl">👋</span>
+          <div className="flex-1"><p className="text-sm font-bold">New here?</p><p className="text-[11px] text-brand-muted">A 1 minute tour shows what each tab does.</p></div>
+          <button onClick={onOpenTour} className="btn-primary rounded-full px-3.5 py-2 text-[11px] font-bold">Show me</button>
+          <button onClick={onDismissTour} className="text-[11px] text-brand-muted font-semibold px-1">Hide</button>
         </div>
+      )}
+
+      {/* Hero: what is left, plus the net flow view */}
+      <div className="hero-card p-6 space-y-3 fade-up fade-up-1">
         <div className="flex justify-between items-center">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/60">Net Cash Balance</p>
-          <p className="text-[11px] text-white/40">{new Date().toLocaleDateString("en-AE", { month: "short", year: "numeric" })}</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-white/65">Left to spend this month</p>
+          <p className="text-[11px] text-white/55">{new Date().toLocaleDateString("en-AE", { month: "short", year: "numeric" })}</p>
         </div>
-        <h2 className="font-display text-[42px] leading-none font-bold tracking-tight">
-          AED {netFlow.toLocaleString()}
-        </h2>
-        <p className="text-[11px] text-white/50">Income minus spending. Not your bank balance.</p>
-        <div className="flex justify-between pt-4 mt-2 border-t border-white/15 text-xs">
-          <div>
-            <p className="text-white/50">Recorded income</p>
-            <p className="font-bold text-[#8FDCAE]">AED {profile.salary_aed.toLocaleString()}</p>
-          </div>
-          <div className="text-right">
-            <p className="text-white/50">Recorded spending</p>
-            <p className="font-bold text-[#FFB4B4]">AED {totalSpend.toLocaleString()}</p>
-          </div>
+        <h2 className="font-display text-[44px] leading-none font-extrabold tracking-tight"><span className="text-xl font-bold text-white/70 mr-1.5">AED</span><CountUp value={Math.round(f.safeLeft)} /></h2>
+        <p className="text-[11px] text-white/70">After rent ({aed(f.rentMonthly)}/month){f.remittance ? " and money sent home" : ""}. {f.safeLeft > 0 ? `About ${aed(f.dailySafe)} a day.` : "You are over for this month."}</p>
+        <div className="grid grid-cols-3 gap-2 pt-3 mt-1 border-t border-white/15 text-xs">
+          <div><p className="text-white/55">{info.incomeLabel.split(" ").pop()}</p><p className="font-bold text-[#B6F0CF]">{aed(f.statedIncome)}</p></div>
+          <div><p className="text-white/55">Spent</p><p className="font-bold text-[#FFD1C4]">{aed(f.spentTotal)}</p></div>
+          <div className="text-right"><p className="text-white/55">Net flow</p><p className="font-bold">{netFlow < 0 ? "-" : ""}{aed(Math.abs(netFlow))}</p></div>
         </div>
-      </div>
-
-      {/* Quick actions */}
-      <div className="grid grid-cols-2 gap-3 fade-up fade-up-2">
-        <button onClick={onGoLedger} className="btn-primary rounded-2xl py-3 text-xs font-bold flex items-center justify-center space-x-1.5">
-          <Plus className="h-4 w-4" />
-          <span>Add transaction</span>
-        </button>
-        <button onClick={onGoLedger} className="btn-ghost rounded-2xl py-3 text-xs font-bold flex items-center justify-center space-x-1.5">
-          <Upload className="h-4 w-4" />
-          <span>Import statement</span>
-        </button>
       </div>
 
       <div className="grid grid-cols-2 gap-3 fade-up fade-up-2">
-        <div className="card p-4 flex items-center space-x-3">
-          <div className="w-9 h-9 rounded-2xl bg-brand-foam flex items-center justify-center shrink-0">
-            <Award className="text-brand-mid h-[18px] w-[18px]" />
-          </div>
-          <div>
-            <p className="text-[9px] text-brand-muted uppercase font-semibold tracking-wider">Habibi Score</p>
-            <p className="font-display text-lg font-bold text-brand-ink">{profile.habibi_score}<span className="text-brand-muted text-xs">/100</span></p>
-          </div>
-        </div>
-        <div className="card p-4 flex items-center space-x-3">
-          <div className="w-9 h-9 rounded-2xl bg-brand-foam flex items-center justify-center shrink-0">
-            <Hourglass className="text-brand-gold h-[18px] w-[18px]" />
-          </div>
-          <div>
-            <p className="text-[9px] text-brand-muted uppercase font-semibold tracking-wider">Next Rent</p>
-            <p className="font-display text-lg font-bold text-brand-ink">{rent.main}</p>
-            <p className="text-[9px] text-brand-muted">{rent.sub}</p>
-          </div>
-        </div>
+        <button onClick={onGoLedger} className="btn-primary rounded-2xl py-3.5 text-xs font-bold flex items-center justify-center gap-1.5"><Plus className="h-4 w-4" />Add transaction</button>
+        <button onClick={onGoLedger} className="btn-ghost rounded-2xl py-3.5 text-xs font-bold flex items-center justify-center gap-1.5"><Upload className="h-4 w-4" />Import statement</button>
       </div>
 
-      <div className="space-y-3 fade-up fade-up-3">
-        <p className="eyebrow">Auto stress indicators</p>
-        <div className="card p-4 flex items-center space-x-3">
-          {netFlow < profile.salary_aed * 0.2 ? (
-            <>
-              <div className="w-9 h-9 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center shrink-0">
-                <AlertTriangle className="text-rose-500 h-[18px] w-[18px]" />
-              </div>
-              <p className="text-xs text-rose-600">Urgent: Net balance critical! Savage Habibi Mode enabled automatically.</p>
-            </>
-          ) : (
-            <>
-              <div className="w-9 h-9 rounded-2xl bg-brand-foam flex items-center justify-center shrink-0">
-                <ShieldCheck className="text-brand-mid h-[18px] w-[18px]" />
-              </div>
-              <p className="text-xs text-brand-muted">Secure: Cash reserves are within standard thresholds. Mashallah!</p>
-            </>
-          )}
+      {/* Can I afford this: same code the chat uses */}
+      <div className="card p-4 space-y-3 fade-up fade-up-2">
+        <div className="flex items-center gap-2"><Wallet className="h-4 w-4 text-brand-mid" /><p className="text-sm font-bold">Can I afford this?</p></div>
+        <div className="flex gap-2">
+          <input value={q} onChange={e => { setQ(e.target.value); setRes(null); }} onKeyDown={e => e.key === "Enter" && check()} inputMode="decimal" placeholder="Amount in AED, e.g. 2500" className="flex-1 input-soft rounded-full px-4 py-3 text-sm" />
+          <button onClick={check} disabled={!extractAmount(q)} className="btn-primary rounded-full px-5 text-xs font-bold">Check</button>
         </div>
+        {res && (
+          <div className={`scale-in rounded-2xl p-3.5 text-xs leading-relaxed ${res.verdict === "yes" ? "bg-brand-foam" : res.verdict === "tight" ? "bg-brand-peach" : "bg-[#FFE3DD]"}`}>
+            <p className="font-bold text-sm flex items-center gap-1.5">{res.verdict === "yes" ? <Check className="h-4 w-4 text-brand-mid" /> : <AlertTriangle className="h-4 w-4 text-brand-coral" />}{res.headline}</p>
+            <p className="mt-1 text-brand-ink/80">{res.detail}{res.cheque ? " " + res.cheque : ""}</p>
+          </div>
+        )}
       </div>
 
-      {/* Meet your money bestie card */}
-      <div className="card p-5 flex items-center justify-between fade-up fade-up-4">
-        <div className="space-y-1.5">
-          <p className="eyebrow">Meet your money bestie</p>
-          <p className="font-display text-lg font-bold text-brand-ink leading-snug">No judgment.<br />Just a better plan.</p>
-          <p className="text-[11px] text-brand-muted leading-relaxed">Ask anything. Get answers grounded in your records.</p>
+      {/* Nudges */}
+      {tips.length > 0 && (
+        <div className="space-y-2 fade-up fade-up-3">
+          <p className="eyebrow">For you</p>
+          {tips.map((n, i) => (
+            <div key={i} className={`card p-3.5 flex items-start gap-3 ${n.tone === "warn" ? "!border-[#FFD3C6]" : ""}`}>
+              <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${n.tone === "warn" ? "bg-[#FFE3DD]" : n.tone === "good" ? "bg-brand-foam" : "bg-brand-lilac"}`}>
+                {n.tone === "warn" ? <AlertTriangle className="h-4 w-4 text-brand-coral" /> : n.tone === "good" ? <ShieldCheck className="h-4 w-4 text-brand-mid" /> : <Sparkles className="h-4 w-4 text-[#7B61FF]" />}
+              </div>
+              <p className="text-xs leading-snug pt-1.5">{n.text}</p>
+            </div>
+          ))}
         </div>
-        <div className="flex flex-col items-center space-y-2 shrink-0">
-          <div className="orb w-16 h-16 rounded-full flex items-center justify-center"><img src="/logo.png" alt="Habibi" className="w-9 h-9 rounded-lg" /></div>
+      )}
+
+      {/* Rent */}
+      <div className="card p-4 fade-up fade-up-3">
+        <div className="flex items-center gap-2 mb-3"><CalendarClock className="h-4 w-4 text-brand-gold" /><p className="text-sm font-bold">Rent</p></div>
+        {rent.hasRent ? (
+          <div className="space-y-3">
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-2xl bg-brand-mist border border-brand-line p-2.5"><p className="text-[10px] text-brand-muted">Per month</p><p className="font-display font-extrabold text-sm">{aed(rent.monthly)}</p></div>
+              <div className="rounded-2xl bg-brand-mist border border-brand-line p-2.5"><p className="text-[10px] text-brand-muted">Each cheque</p><p className="font-display font-extrabold text-sm">{aed(rent.perCheque)}</p></div>
+              <div className="rounded-2xl bg-brand-peach p-2.5"><p className="text-[10px] text-brand-muted">Next in</p><p className="font-display font-extrabold text-sm">{rent.daysToNext}d</p></div>
+            </div>
+            <p className="text-[11px] text-brand-muted">{rent.cheques} cheque{rent.cheques > 1 ? "s" : ""} a year for {aed(rent.annual)}. Next due {rent.nextDue}{rent.estimated ? " (estimated, set the date in Profile)" : ""}.</p>
+          </div>
+        ) : <p className="text-xs text-brand-muted">No rent saved. Add it in Profile if you pay any.</p>}
+      </div>
+
+      {/* Real spending picture */}
+      <div className="space-y-3 fade-up fade-up-4">
+        <div className="flex items-center justify-between"><p className="eyebrow">Where your money went</p>{f.hasData && <span className="text-[10px] font-semibold text-brand-muted">{f.month}</span>}</div>
+        {f.hasData ? (
+          <div className="card p-4 space-y-3.5">
+            {f.categories.slice(0, 7).map(c => (
+              <div key={c.category} className="space-y-1.5">
+                <div className="flex justify-between items-center text-xs">
+                  <span className="font-semibold flex items-center gap-1.5"><span>{CATEGORY_EMOJI[c.category] || "📦"}</span>{c.category}</span>
+                  <span className="font-bold">{aed(c.total)}{c.planned ? <span className={`ml-1.5 font-semibold ${c.over! >= 0.2 ? "text-brand-coral" : "text-brand-muted"}`}>/ {fmt(c.planned)} plan</span> : null}</span>
+                </div>
+                <Progress pct={(c.total / maxCat) * 100} color={CATEGORY_COLOR[c.category]} over={c.over !== undefined && c.over >= 0.2} />
+              </div>
+            ))}
+            {f.topMerchants.length > 0 && (
+              <div className="pt-2 border-t border-brand-line">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-brand-muted mb-2">Top merchants</p>
+                <div className="flex flex-wrap gap-1.5">{f.topMerchants.map(m => <span key={m.merchant} className="chip px-2.5 py-1 text-[11px] font-semibold">{m.merchant} · {fmt(m.total)}</span>)}</div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <EmptyState emoji="🧾" title="Nothing to show yet" body="Upload a bank statement or paste a bank SMS and your real spending shows up here, sorted into categories." action={<button onClick={onGoLedger} className="btn-primary rounded-full px-5 py-2.5 text-xs font-bold">Add my first statement</button>} />
+        )}
+      </div>
+
+      {/* Coming up */}
+      {soon.length > 0 && (
+        <div className="space-y-2 fade-up">
+          <p className="eyebrow">Coming up</p>
+          <div className="card divide-y divide-brand-line">
+            {soon.map((u, i) => (
+              <div key={i} className="flex items-center justify-between px-4 py-3 text-xs"><span className="font-semibold">{u.label}</span><span className="text-brand-muted">{u.days === 0 ? "Today" : u.days === 1 ? "Tomorrow" : `in ${u.days} days`} · <b className="text-brand-ink">{aed(u.amount)}</b></span></div>
+            ))}
+          </div>
         </div>
+      )}
+
+      {/* Goals */}
+      <div className="space-y-2 fade-up">
+        <div className="flex items-center justify-between"><p className="eyebrow">Goals</p><button onClick={onGoGoals} className="text-[11px] font-bold text-brand-mid flex items-center">Manage<ChevronRight className="h-3.5 w-3.5" /></button></div>
+        {goals.length === 0 ? (
+          <button onClick={onGoGoals} className="w-full card-tint p-4 flex items-center gap-3 text-left"><span className="text-2xl">🎯</span><span><span className="block text-sm font-bold">Set your first goal</span><span className="block text-[11px] text-brand-muted">A trip, a laptop, an emergency fund. We will coach you there.</span></span></button>
+        ) : goals.slice(0, 3).map(g => {
+          const left = Math.max(0, g.target - g.saved);
+          const months = monthlySave > 0 ? Math.ceil(left / monthlySave) : null;
+          return (
+            <div key={g.name} className="card p-4 space-y-2">
+              <div className="flex justify-between text-xs"><span className="font-bold">{g.emoji || "🎯"} {g.name}</span><span className="text-brand-muted">{aed(g.saved)} / {aed(g.target)}</span></div>
+              <Progress pct={g.target ? (g.saved / g.target) * 100 : 0} />
+              <p className="text-[11px] text-brand-muted">{left === 0 ? "Goal reached. Well done." : months ? `Putting aside ${aed(monthlySave)} a month gets you there in about ${months} month${months > 1 ? "s" : ""}.` : "Free up some room this month to start saving toward this."}</p>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="flex items-center justify-between card p-4 fade-up">
+        <div className="flex items-center gap-3"><div className="w-10 h-10 rounded-2xl bg-brand-foam flex items-center justify-center"><TrendingDown className="h-5 w-5 text-brand-mid" /></div><div><p className="text-[10px] font-bold uppercase tracking-wider text-brand-muted">Habibi score</p><p className="font-display text-xl font-extrabold">{score}<span className="text-xs text-brand-muted">/100</span></p></div></div>
+        <p className="text-[11px] text-brand-muted max-w-[150px] text-right">Based on what is left after rent, and categories over plan.</p>
       </div>
     </div>
   );

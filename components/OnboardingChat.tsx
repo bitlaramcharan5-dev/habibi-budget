@@ -1,141 +1,174 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { Coins, Landmark, Users, CreditCard, MapPin } from "lucide-react";
+import { useState, useMemo } from "react";
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { personaInfo, Persona } from "@/lib/finance";
 
-interface Message {
-  id: string;
-  sender: "ai" | "user";
-  text: string;
-}
+type Answers = Record<string, any>;
+type Step = { key: string; title: string; sub?: string; kind: "welcome" | "text" | "number" | "cards" | "date" | "summary"; placeholder?: string; options?: { value: any; label: string; emoji: string; hint?: string }[]; optional?: boolean; suffix?: string };
 
-const ONBOARDING_STEPS = [
-  { key: "full_name", question: "Ahlan! Let's get started. What should I call you, Habibi?", placeholder: "e.g., Ali", type: "text", icon: Users },
-  { key: "salary_aed", question: "Mashallah! What is your total monthly salary or income in AED?", placeholder: "e.g., 18000", type: "number", icon: Coins },
-  { key: "rent_amount", question: "What are your annual housing expenses in AED? (Enter 0 if none/provided)", placeholder: "e.g., 75000", type: "number", icon: Landmark },
-  { key: "rent_cheques", question: "How many cheques do you pay your rent in?", placeholder: "Select option", type: "select", options: ["1 Cheque", "2 Cheques", "4 Cheques", "6 Cheques", "Monthly (12)"], icon: CreditCard },
-  { key: "remittance_target", question: "Do you send monthly remittances home? If yes, how much (AED)? (Enter 0 if none)", placeholder: "e.g., 2500", type: "number", icon: Users },
-  { key: "lifestyle_area", question: "Which neighborhood do you reside in?", placeholder: "e.g., Marina, JVC, Deira", type: "text", icon: MapPin }
-];
+const AREAS = ["Marina", "JVC", "Deira", "Business Bay", "Al Nahda", "Mirdif", "Karama", "Downtown"];
 
-function parseCheques(raw: string): number {
-  if (/monthly/i.test(raw)) return 12;
-  const m = raw.match(/\d+/);
-  return m ? parseInt(m[0], 10) : 4;
+function buildSteps(a: Answers): Step[] {
+  const p = personaInfo({ persona: a.persona as Persona, household_size: a.household_size });
+  const first = (a.full_name || "").split(" ")[0];
+  const steps: Step[] = [
+    { key: "welcome", kind: "welcome", title: "Welcome to Habibi Budget", sub: "Your money friend for life in the UAE. Six quick questions and your plan is ready." },
+    { key: "full_name", kind: "text", title: "What should we call you?", sub: "Just a first name is perfect.", placeholder: "Your name" },
+    { key: "gender", kind: "cards", title: `Nice to meet you${first ? ", " + first : ""}!`, sub: "How should we talk to you?", options: [{ value: "female", label: "Female", emoji: "👩" }, { value: "male", label: "Male", emoji: "👨" }, { value: "other", label: "Prefer not to say", emoji: "🙂" }] },
+    { key: "persona", kind: "cards", title: "What describes you best?", sub: "We shape your plan, tips and tone around this.", options: [
+      { value: "salaried", label: "Salaried", emoji: "💼", hint: "Monthly salary" },
+      { value: "student", label: "Student", emoji: "🎓", hint: "Allowance or part-time" },
+      { value: "housewife", label: "Homemaker", emoji: "🏡", hint: "Run the household budget" },
+      { value: "business", label: "Self-employed", emoji: "🚀", hint: "Irregular income" }] }
+  ];
+  if (a.persona !== "student") steps.push({ key: "household_size", kind: "cards", title: "Who is this budget for?", sub: "Family plans track groceries, school and shared costs.", options: [{ value: 1, label: "Just me", emoji: "🧍" }, { value: 2, label: "Two of us", emoji: "👫" }, { value: 3, label: "Three", emoji: "👨‍👩‍👦" }, { value: 4, label: "Four", emoji: "👨‍👩‍👧‍👦" }, { value: 5, label: "Five or more", emoji: "🏠" }] });
+  steps.push({ key: "salary_aed", kind: "number", title: p.incomeQuestion, sub: "In AED. Rough is fine, you can change it later.", placeholder: "e.g. 12000", suffix: "AED" });
+  steps.push({ key: "rent_amount", kind: "number", title: "What is your total rent for the year?", sub: a.persona === "student" ? "Enter 0 if you live with family or your housing is covered." : "The full yearly amount, not one cheque. Enter 0 if none.", placeholder: "e.g. 72000", suffix: "AED / year" });
+  if (Number(a.rent_amount) > 0) {
+    steps.push({ key: "rent_cheques", kind: "cards", title: "How many cheques do you pay it in?", sub: "We work out the monthly share for you.", options: [{ value: 1, label: "1 cheque", emoji: "1️⃣" }, { value: 2, label: "2 cheques", emoji: "2️⃣" }, { value: 4, label: "4 cheques", emoji: "4️⃣" }, { value: 6, label: "6 cheques", emoji: "6️⃣" }, { value: 12, label: "Monthly", emoji: "📅" }] });
+    steps.push({ key: "rent_next_due", kind: "date", title: "When is your next rent cheque due?", sub: "We will remind you and count it in what you can spend. Skip if you are not sure.", optional: true });
+  }
+  steps.push({ key: "remittance_target", kind: "number", title: "Do you send money home each month?", sub: "Enter the amount in AED, or 0 if not.", placeholder: "e.g. 1500", suffix: "AED / month" });
+  steps.push({ key: "lifestyle_area", kind: "text", title: "Which area do you live in?", sub: "Helps us keep tips relevant.", placeholder: "e.g. JVC, Deira, Sharjah" });
+  steps.push({ key: "summary", kind: "summary", title: "Your plan is ready" });
+  return steps;
 }
 
 export default function OnboardingChat({ onComplete }: { onComplete: (profile: any) => void | Promise<void> }) {
-  const [step, setStep] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, any>>({});
-  const [inputValue, setInputValue] = useState("");
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [i, setI] = useState(0);
+  const [a, setA] = useState<Answers>({});
+  const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
-  const chatEndRef = useRef<HTMLDivElement>(null);
+  const steps = useMemo(() => buildSteps(a), [a]);
+  const step = steps[Math.min(i, steps.length - 1)];
+  const info = personaInfo({ persona: a.persona, household_size: a.household_size });
 
-  useEffect(() => {
-    setMessages([{ id: "init", sender: "ai", text: ONBOARDING_STEPS[0].question }]);
-  }, []);
-
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
-
-  const handleNext = async (valueOverride?: string) => {
-    const activeVal = valueOverride || inputValue;
-    if (!activeVal.trim() || saving) return;
-
-    const currentKey = ONBOARDING_STEPS[step].key;
-    const updatedAnswers = { ...answers, [currentKey]: activeVal };
-    setAnswers(updatedAnswers);
-
-    setMessages(prev => [...prev, { id: Math.random().toString(), sender: "user", text: activeVal }]);
-    setInputValue("");
-
-    if (step < ONBOARDING_STEPS.length - 1) {
-      const nextStep = step + 1;
-      setStep(nextStep);
-      setTimeout(() => {
-        setMessages(prev => [...prev, { id: Math.random().toString(), sender: "ai", text: ONBOARDING_STEPS[nextStep].question }]);
-      }, 500);
-    } else {
-      setSaving(true);
-      await saveProfile(updatedAnswers);
-    }
+  const valid = () => {
+    if (step.kind === "text") return text.trim().length > 0;
+    if (step.kind === "number") return text.trim() !== "" && Number(text) >= 0 && !isNaN(Number(text));
+    if (step.kind === "date") return step.optional || !!text;
+    return true;
   };
-
-  const saveProfile = async (finalData: Record<string, any>) => {
-    const salary = parseFloat(finalData.salary_aed) || 0;
+  const advance = (patch?: Answers) => {
+    const next = { ...a, ...patch };
+    setA(next);
+    setText("");
+    setI(n => n + 1);
+  };
+  const submitInput = () => {
+    if (!valid()) return;
+    if (step.kind === "number") advance({ [step.key]: Number(text) });
+    else if (step.kind === "date") advance({ [step.key]: text || undefined });
+    else advance({ [step.key]: text.trim() });
+  };
+  const back = () => {
+    if (i === 0) return;
+    const prev = steps[i - 1];
+    setText(prev.kind === "text" || prev.kind === "number" || prev.kind === "date" ? String(a[prev.key] ?? "") : "");
+    setI(i - 1);
+  };
+  const finish = async () => {
+    setSaving(true);
+    const salary = Number(a.salary_aed) || 0;
+    const persona = (a.persona || "salaried") as Persona;
     const tier = salary < 8000 ? "HUSTLER" : salary > 40000 ? "HIGH_ROLLER" : "PROFESSIONAL";
-
     await onComplete({
-      full_name: finalData.full_name,
-      salary_aed: salary,
-      tier,
-      rent_amount: parseFloat(finalData.rent_amount) || 0,
-      rent_cheques: parseCheques(finalData.rent_cheques || ""),
-      remittance_target: parseFloat(finalData.remittance_target) || 0,
-      lifestyle_area: finalData.lifestyle_area,
-      habibi_score: 80
+      full_name: a.full_name, gender: a.gender || "other", persona, household_size: persona === "student" ? 1 : a.household_size || 1,
+      salary_aed: salary, tier, rent_amount: Number(a.rent_amount) || 0, rent_cheques: Number(a.rent_cheques) || 1,
+      rent_next_due: a.rent_next_due || undefined, remittance_target: Number(a.remittance_target) || 0,
+      lifestyle_area: a.lifestyle_area || "UAE", habibi_score: 80
     });
   };
 
-  const current = ONBOARDING_STEPS[step];
+  const total = steps.length - 1;
+  const pct = Math.min(100, (i / total) * 100);
 
   return (
-    <div className="flex flex-col h-screen bg-brand-mint text-brand-ink p-4 justify-between max-w-md mx-auto">
-      <div className="pb-3 space-y-2.5">
-        <div className="flex justify-between text-xs items-center">
-          <span className="font-display font-bold text-brand-ink uppercase tracking-[0.2em]">Habibi Onboarding</span>
-          <span className="text-brand-muted">{step + 1} / {ONBOARDING_STEPS.length}</span>
-        </div>
-        <div className="w-full h-1 rounded-full bg-brand-foam overflow-hidden">
-          <div className="h-1 rounded-full bg-gradient-to-r from-brand-bright to-brand-mid transition-all duration-500" style={{ width: `${((step + 1) / ONBOARDING_STEPS.length) * 100}%` }} />
-        </div>
-      </div>
-
-      <div className="flex-1 overflow-y-auto py-4 space-y-4">
-        {messages.map(m => (
-          <div key={m.id} className={`flex ${m.sender === "user" ? "justify-end" : "justify-start"}`}>
-            <div className={`px-4 py-3 rounded-3xl max-w-[85%] text-sm leading-relaxed fade-up ${m.sender === "user" ? "bg-brand-ink text-brand-mist rounded-br-lg font-medium" : "card rounded-bl-lg"}`}>
-              {m.text}
-            </div>
+    <div className="min-h-screen max-w-md mx-auto flex flex-col px-5 pt-6 pb-8 text-brand-ink">
+      {step.kind !== "welcome" && (
+        <div className="space-y-3 fade-up">
+          <div className="flex items-center justify-between">
+            <button onClick={back} className="w-9 h-9 rounded-full btn-ghost flex items-center justify-center" aria-label="Back"><ArrowLeft className="h-4 w-4" /></button>
+            <span className="text-[11px] font-semibold text-brand-muted tracking-wide">Step {Math.min(i, total)} of {total}</span>
+            <span className="w-9" />
           </div>
-        ))}
-        {saving && (
-          <div className="flex justify-start">
-            <div className="card px-4 py-3.5 rounded-3xl rounded-bl-lg flex space-x-1.5">
-              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-brand-muted" />
-              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-brand-muted" />
-              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-brand-muted" />
+          <div className="h-1.5 rounded-full bg-[#F3EAD9] overflow-hidden"><div className="h-1.5 rounded-full bg-gradient-to-r from-brand-sun to-brand-bright transition-all duration-500" style={{ width: `${pct}%` }} /></div>
+        </div>
+      )}
+
+      <div key={step.key} className="flex-1 flex flex-col justify-center step-in py-6">
+        {step.kind === "welcome" && (
+          <div className="text-center space-y-5">
+            <div className="orb float w-28 h-28 rounded-full mx-auto flex items-center justify-center"><img src="/logo.png" alt="Habibi" className="w-16 h-16 rounded-2xl" /></div>
+            <h1 className="font-display text-[32px] leading-tight font-extrabold">{step.title}</h1>
+            <p className="text-sm text-brand-muted leading-relaxed px-4">{step.sub}</p>
+            <div className="flex justify-center gap-2 text-[11px] font-semibold text-brand-ink/70 pt-1">
+              <span className="chip px-3 py-1.5">🏠 Rent cheques</span><span className="chip px-3 py-1.5">🧾 Statements</span><span className="chip px-3 py-1.5">🎯 Goals</span>
             </div>
           </div>
         )}
-        <div ref={chatEndRef} />
-      </div>
 
-      <div className="pt-2">
-        {current.type === "select" && current.options ? (
-          <div className="grid grid-cols-2 gap-2">
-            {current.options.map(opt => (
-              <button key={opt} onClick={() => handleNext(opt)} className="chip py-3 rounded-2xl text-sm font-medium">
-                {opt}
-              </button>
-            ))}
+        {step.kind !== "welcome" && step.kind !== "summary" && (
+          <div className="space-y-5">
+            <div className="space-y-2">
+              <h1 className="font-display text-[26px] leading-tight font-extrabold">{step.title}</h1>
+              {step.sub && <p className="text-sm text-brand-muted leading-relaxed">{step.sub}</p>}
+            </div>
+            {step.kind === "cards" && (
+              <div className={step.options!.length > 4 ? "grid grid-cols-2 gap-3" : "space-y-3"}>
+                {step.options!.map(o => (
+                  <button key={String(o.value)} onClick={() => advance({ [step.key]: o.value })} className={`opt w-full px-4 py-3.5 flex items-center gap-3 ${a[step.key] === o.value ? "opt-on" : ""}`}>
+                    <span className="text-2xl">{o.emoji}</span>
+                    <span><span className="block text-[15px] font-bold">{o.label}</span>{o.hint && <span className="block text-[11px] text-brand-muted">{o.hint}</span>}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {(step.kind === "text" || step.kind === "number" || step.kind === "date") && (
+              <div className="space-y-3">
+                <div className="relative">
+                  <input autoFocus type={step.kind === "number" ? "number" : step.kind === "date" ? "date" : "text"} inputMode={step.kind === "number" ? "decimal" : undefined}
+                    value={text} placeholder={step.placeholder} onChange={e => setText(e.target.value)} onKeyDown={e => e.key === "Enter" && submitInput()}
+                    className="w-full input-soft rounded-2xl px-5 py-4 text-lg font-semibold pr-24" />
+                  {step.suffix && <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[11px] font-bold text-brand-muted">{step.suffix}</span>}
+                </div>
+                {step.key === "lifestyle_area" && (
+                  <div className="flex flex-wrap gap-2">{AREAS.map(x => <button key={x} onClick={() => setText(x)} className="chip px-3 py-1.5 text-xs font-semibold">{x}</button>)}</div>
+                )}
+                <button onClick={submitInput} disabled={!valid()} className="w-full btn-primary rounded-2xl py-4 text-sm font-bold flex items-center justify-center gap-2">
+                  {step.optional && !text ? "Skip for now" : "Continue"} <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            )}
           </div>
-        ) : (
-          <div className="flex items-center space-x-2">
-            <input
-              type={current.type}
-              placeholder={current.placeholder}
-              value={inputValue}
-              onChange={e => setInputValue(e.target.value)}
-              onKeyDown={e => e.key === "Enter" && handleNext()}
-              className="flex-1 input-soft rounded-full px-5 py-3.5 text-sm"
-            />
-            <button onClick={() => handleNext()} className="btn-primary px-6 py-3.5 rounded-full text-sm font-bold">Go</button>
+        )}
+
+        {step.kind === "summary" && (
+          <div className="space-y-5 text-center">
+            <div className="scale-in w-20 h-20 rounded-full bg-brand-foam mx-auto flex items-center justify-center text-4xl">{info.emoji}</div>
+            <h1 className="font-display text-[28px] font-extrabold leading-tight">{a.full_name ? `${String(a.full_name).split(" ")[0]}, your ` : "Your "}{info.plan.toLowerCase()} is ready</h1>
+            <p className="text-sm text-brand-muted">{info.tagline}</p>
+            <div className="card p-4 text-left space-y-2 text-sm">
+              <Row k={info.incomeLabel} v={`AED ${Number(a.salary_aed || 0).toLocaleString()}`} />
+              {Number(a.rent_amount) > 0 && <Row k="Rent" v={`AED ${Number(a.rent_amount).toLocaleString()} / year · AED ${Math.round(Number(a.rent_amount) / 12).toLocaleString()} / month`} />}
+              {Number(a.rent_amount) > 0 && <Row k="Each cheque" v={`AED ${Math.round(Number(a.rent_amount) / (Number(a.rent_cheques) || 1)).toLocaleString()}`} />}
+              {Number(a.remittance_target) > 0 && <Row k="Sent home" v={`AED ${Number(a.remittance_target).toLocaleString()} / month`} />}
+            </div>
           </div>
         )}
       </div>
+
+      {step.kind === "welcome" && <button onClick={() => advance()} className="w-full btn-primary rounded-2xl py-4 text-sm font-bold flex items-center justify-center gap-2">Let's set you up <ArrowRight className="h-4 w-4" /></button>}
+      {step.kind === "summary" && (
+        <button onClick={finish} disabled={saving} className="w-full btn-primary rounded-2xl py-4 text-sm font-bold flex items-center justify-center gap-2">
+          {saving ? <span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" /> : <><Check className="h-4 w-4" /> Open my dashboard</>}
+        </button>
+      )}
     </div>
   );
+}
+
+function Row({ k, v }: { k: string; v: string }) {
+  return <div className="flex justify-between gap-4"><span className="text-brand-muted">{k}</span><span className="font-bold text-right">{v}</span></div>;
 }
