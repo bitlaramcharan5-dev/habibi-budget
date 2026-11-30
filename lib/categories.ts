@@ -2,6 +2,8 @@
 // 1) categories the user corrected before (learned), 2) merchant and keyword rules built for the UAE,
 // 3) the category the parser suggested, 4) Other.
 
+import { refMatch } from "./uaeMerchants";
+
 export interface CategoryDef { name: string; group: string; emoji: string; color: string }
 
 export const CATEGORY_DEFS: CategoryDef[] = [
@@ -74,6 +76,19 @@ export const CATEGORY_DEFS: CategoryDef[] = [
   { name: "ATM Withdrawals", group: "Money", emoji: "🏧", color: "#6D6875" },
   { name: "Transfers", group: "Money", emoji: "🏦", color: "#6D6875" },
   { name: "BNPL", group: "Money", emoji: "🧾", color: "#6D6875" },
+  { name: "Deposits & Agency Fees", group: "Housing", emoji: "🏠", color: "#2F7D5B" },
+  { name: "Fines & Penalties", group: "Bills & Telecom", emoji: "🚨", color: "#3E8ED0" },
+  { name: "Car Rental & Sharing", group: "Transport", emoji: "🚗", color: "#F2C14E" },
+  { name: "Driving School & Licence", group: "Transport", emoji: "🪪", color: "#F2C14E" },
+  { name: "Jewellery, Watches & Gold", group: "Shopping", emoji: "💍", color: "#E56B9B" },
+  { name: "Perfume & Oud", group: "Shopping", emoji: "🧴", color: "#E56B9B" },
+  { name: "Gaming", group: "Lifestyle", emoji: "🎮", color: "#9B5DE5" },
+  { name: "Memberships & News", group: "Subscriptions", emoji: "📰", color: "#7B61FF" },
+  { name: "Optical & Vision", group: "Health", emoji: "👓", color: "#EF6F6C" },
+  { name: "Therapy & Wellness", group: "Health", emoji: "🧘", color: "#EF6F6C" },
+  { name: "Pets", group: "Lifestyle", emoji: "🐾", color: "#9B5DE5" },
+  { name: "Nightlife & Bars", group: "Lifestyle", emoji: "🍸", color: "#9B5DE5" },
+  { name: "Religious Travel & Events", group: "Lifestyle", emoji: "🕌", color: "#9B5DE5" },
   { name: "Uncategorized", group: "Other", emoji: "📦", color: "#A0A8A3" },
 ];
 
@@ -184,6 +199,17 @@ export function merchantKey(raw: string): string {
 export type Learned = Record<string, string>;
 
 // Keep the rules testable and shared between the browser and the server.
+// Checked before the UAE reference list: payment-app and channel names that would otherwise match a shop word.
+const PRIORITY: [RegExp, string][] = [
+  [/apple\.com\/bill|apple com bill|itunes|icloud|google play|google \*/, "Apps & Cloud"],
+  [/instashop/, "Groceries"],
+  [/vox cinemas|reel cinemas|novo cinemas|cinepolis|\bcinemas?\b|ice rink|ice skating|dubai parks|motiongate|legoland|ski dubai/, "Entertainment & Cinema"],
+  [/^(emirates nbd|enbd|adcb|mashreq|mashreq bank|fab|first abu dhabi bank|rakbank|cbd|dubai islamic bank|dib)$/, "Uncategorized"],
+  [/amazon prime|prime video/, "Streaming"],
+  [/booking\.com|booking com|agoda|airbnb/, "Hotels"],
+  [/carrefour|lulu hyper|spinneys|waitrose|choithrams/, "Groceries"],
+];
+
 export function normalizeCategory(merchant: string, suggested?: string, learned?: Learned): string {
   const key = merchantKey(merchant);
   if (learned && key && learned[key] && CATEGORIES.includes(learned[key])) return learned[key];
@@ -191,6 +217,9 @@ export function normalizeCategory(merchant: string, suggested?: string, learned?
   const sug = String(suggested || "").trim().toLowerCase();
   const incomeHit = ["Salary","Freelance & Side Income","Bonus","Refunds & Cashback","Family Support Received","Other Income"].find(k => k.toLowerCase() === sug);
   if (incomeHit) return incomeHit;
+  for (const [re, cat] of PRIORITY) if (re.test(cleaned)) return cat;
+  const refHit = refMatch(String(merchant || "")) || refMatch(cleaned);
+  if (refHit && CATEGORIES.includes(refHit)) return refHit;
   for (const [re, cat] of RULES) if (re.test(cleaned)) return cat;
   const c = String(suggested || "").trim();
   const exact = CATEGORIES.find(k => k.toLowerCase() === c.toLowerCase());
