@@ -84,7 +84,7 @@ function build() {
 // Longest phrase first, so "talabat mart" beats "talabat".
 export function refMatch(cleaned: string): string | null {
   if (!MAP) build();
-  const w = cleaned.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(x => x && !NOISE.has(x));
+  const w = cleaned.toLowerCase().replace(/\b(emirates nbd|emirates islamic|enbd|adcb|mashreq|rakbank|first abu dhabi bank)\b/g, " ").replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(x => x && !NOISE.has(x));
   for (let n = Math.min(MAXN, w.length); n >= 1; n--) {
     for (let i = 0; i + n <= w.length; i++) {
       const hit = MAP!.get(w.slice(i, i + n).join(" "));
