@@ -6,7 +6,11 @@ import { Bill, aed } from "@/lib/finance";
 import { Goal, extras } from "@/lib/extras";
 import { Progress, EmptyState } from "@/components/ui";
 
-const EMOJIS = ["🎯", "✈️", "💻", "🏠", "🚗", "💍", "🎓", "🛟"];
+const PRESETS: { e: string; n: string }[] = [
+  { e: "🎯", n: "My goal" }, { e: "✈️", n: "Trip home" }, { e: "💻", n: "New laptop" }, { e: "🏠", n: "Home deposit" },
+  { e: "🚗", n: "New car" }, { e: "💍", n: "Wedding" }, { e: "🎓", n: "Education" }, { e: "🛟", n: "Emergency fund" },
+];
+const PRESET_NAMES = PRESETS.map(x => x.n);
 
 export default function WealthWallView({ goals, bills, onGoals, onBills }: { goals: Goal[]; bills: Bill[]; onGoals: (g: Goal[]) => void; onBills: (b: Bill[]) => void }) {
   const [gName, setGName] = useState(""); const [gTarget, setGTarget] = useState(""); const [gSaved, setGSaved] = useState(""); const [gEmoji, setGEmoji] = useState("🎯");
@@ -53,8 +57,9 @@ export default function WealthWallView({ goals, bills, onGoals, onBills }: { goa
         ))}
         <div className="card p-4 space-y-2.5">
           <p className="text-xs font-bold">New goal</p>
-          <div className="flex gap-1.5 flex-wrap">{EMOJIS.map(e => <button key={e} onClick={() => setGEmoji(e)} className={`w-9 h-9 rounded-xl text-lg ${gEmoji === e ? "bg-brand-foam ring-2 ring-brand-mid" : "bg-brand-mist"}`}>{e}</button>)}</div>
-          <input value={gName} onChange={e => setGName(e.target.value)} placeholder="What for? e.g. Trip home" className="w-full input-soft rounded-2xl px-4 py-3 text-sm" />
+          <div className="grid grid-cols-4 gap-1.5">{PRESETS.map(x => <button key={x.n} type="button" onClick={() => { setGEmoji(x.e); if (!gName.trim() || PRESET_NAMES.includes(gName.trim())) setGName(x.n); }} className={`rounded-xl py-1.5 px-1 flex flex-col items-center gap-0.5 ${gEmoji === x.e ? "bg-brand-foam ring-2 ring-brand-mid" : "bg-brand-mist"}`}><span className="text-lg leading-none">{x.e}</span><span className="text-[9px] font-semibold leading-tight text-center">{x.n}</span></button>)}</div>
+          <p className="text-[10px] text-brand-muted -mt-1">Tap one above, or type your own goal name below.</p>
+          <input value={gName} onChange={e => setGName(e.target.value)} placeholder="Or type your own, e.g. Umrah trip" className="w-full input-soft rounded-2xl px-4 py-3 text-sm" />
           <div className="flex gap-2"><input value={gTarget} onChange={e => setGTarget(e.target.value)} type="number" inputMode="decimal" placeholder="Target AED" className="w-1/2 input-soft rounded-2xl px-4 py-3 text-sm" /><input value={gSaved} onChange={e => setGSaved(e.target.value)} type="number" inputMode="decimal" placeholder="Saved so far" className="w-1/2 input-soft rounded-2xl px-4 py-3 text-sm" /></div>
           <button onClick={addGoal} className="w-full btn-primary rounded-full py-3 text-xs font-bold flex items-center justify-center gap-1.5"><Plus className="h-4 w-4" />Add goal</button>
         </div>
@@ -84,3 +89,4 @@ export default function WealthWallView({ goals, bills, onGoals, onBills }: { goa
     </div>
   );
 }
+
