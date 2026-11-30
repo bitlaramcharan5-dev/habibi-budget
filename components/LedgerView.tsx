@@ -71,6 +71,8 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
         const wb = XLSX.read(buffer, { type: "array" });
         const csv = XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]]);
         setPending({ name: file.name, ext, buffer: null, text: csv }); setFileText(csv); setIsProtected(false);
+      } else if (!["csv", "txt", "tsv"].includes(ext) && !/^text\//.test(file.type || "")) {
+        setError(`This file type (${ext || file.type || "unknown"}) is not supported. Choose a PDF, CSV or Excel statement.`);
       } else {
         const text = await file.text();
         setPending({ name: file.name, ext, buffer: null, text }); setFileText(text); setIsProtected(false);
@@ -248,7 +250,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
       <div className="card p-4 space-y-3">
         <div className="flex items-center gap-2 text-sm font-bold"><FileText className="h-4 w-4 text-brand-mid" />Import a statement</div>
         <div className="relative rounded-2xl border-2 border-dashed border-[#DCCBAA] bg-brand-mist p-6 text-center hover:bg-brand-foam/60 transition cursor-pointer">
-          <input type="file" accept=".pdf,application/pdf,.csv,text/csv,.xlsx,.xls,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.txt,text/plain" onChange={handleFileChange} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Choose statement file" data-testid="file-input" />
+          <input type="file" onChange={handleFileChange} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Choose statement file" data-testid="file-input" />
           <div className="mx-auto w-11 h-11 rounded-2xl bg-brand-foam flex items-center justify-center mb-2"><Upload className="h-5 w-5 text-brand-mid" /></div>
           <p className="text-xs font-semibold">{pending ? pending.name : "Choose a PDF, CSV or Excel file"}</p>
           <p className="text-[10px] text-brand-muted mt-1">Files are opened on your phone. Only the text is sent to the AI.</p>
