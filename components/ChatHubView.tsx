@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { AGENTS, AgentKey } from "@/lib/agents";
+import AgentsTour from "@/components/AgentsTour";
 import { supabase } from "@/lib/supabase";
 import { Send, Flame, ArrowUpRight, RotateCcw } from "lucide-react";
 import { Profile, Tx, Bill, personaInfo } from "@/lib/finance";
@@ -15,6 +16,9 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
   const [forced, setForced] = useState<"AUTO" | AgentKey>("AUTO");
   const [roast, setRoast] = useState(false);
   const [input, setInput] = useState("");
+  const [showAgentsTour, setShowAgentsTour] = useState(false);
+  useEffect(() => { try { if (!localStorage.getItem("habibi_agents_tour_seen")) setShowAgentsTour(true); } catch (e) {} }, []);
+  const closeAgentsTour = () => { try { localStorage.setItem("habibi_agents_tour_seen", "1"); } catch (e) {} setShowAgentsTour(false); };
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [slow, setSlow] = useState(false);
@@ -98,6 +102,7 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
           <div className="orb w-9 h-9 rounded-full flex items-center justify-center"><img src="/logo.png" alt="" className="w-5 h-5 rounded" /></div>
           <div><p className="font-display font-extrabold text-sm leading-none">Habibi</p><p className="text-[10px] text-brand-muted mt-1">{roast ? "Roast mode" : "Your money buddy"}</p></div>
         </div>
+        <button onClick={() => setShowAgentsTour(true)} className="text-[10px] font-bold tracking-wider text-brand-muted border border-brand-line rounded-full px-2.5 py-1.5 bg-white" aria-label="Meet the 7 helpers">MEET THE 7</button>
         <button onClick={() => setRoast(!roast)} aria-pressed={roast} className={`flex items-center gap-1.5 px-3 py-2 rounded-full border text-[11px] font-bold ${roast ? "bg-brand-coral text-white border-brand-coral" : "bg-white border-brand-line"}`}>
           <Flame className="h-3.5 w-3.5" />Roast mode
         </button>
@@ -163,6 +168,8 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
         </div>
         <p className="text-[10px] text-brand-muted text-center mt-2">AI can make mistakes. Educational guidance, not financial advice.</p>
       </div>
-    </div>
+      {showAgentsTour && <AgentsTour onClose={closeAgentsTour} onAsk={(t) => setInput(t)} />}
+</div>
   );
 }
+
