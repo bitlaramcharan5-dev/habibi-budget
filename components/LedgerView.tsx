@@ -82,10 +82,36 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
     pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
     const doc = await pdfjs.getDocument({ data: buffer, password: password || undefined }).promise;
     let out = "";
+    let cols: { name: string; cx: number }[] = [];
     for (let p = 1; p <= Math.min(doc.numPages, 30); p++) {
       const page = await doc.getPage(p);
       const content = await page.getTextContent();
-      out += content.items.map((it: any) => ("str" in it ? it.str : "")).join(" ") + "\n";
+      const its: any[] = (content.items as any[]).filter((it: any) => "str" in it && String(it.str).trim() !== "").map((it: any) => ({ s: String(it.str).trim(), x: it.transform[4], y: it.transform[5], w: it.width || 0 }));
+      its.sort((a, b) => (Math.abs(a.y - b.y) > 3 ? b.y - a.y : a.x - b.x));
+      const rows: any[][] = [];
+      for (const it of its) {
+        const last = rows[rows.length - 1];
+        if (last && Math.abs(last[0].y - it.y) <= 3) last.push(it); else rows.push([it]);
+      }
+      for (const r of rows) r.sort((a: any, b: any) => a.x - b.x);
+      const colRe = /^(debits?|withdrawals?|credits?|deposits?|balance|dr|cr|paid out|paid in|money out|money in)$/i;
+      for (const r of rows) {
+        const heads = r.filter((it: any) => colRe.test(it.s.replace(/[().:]/g, "")));
+        if (heads.length >= 2) cols = heads.map((h: any) => ({ name: h.s.replace(/[().:]/g, ""), cx: h.x + h.w / 2 }));
+      }
+      for (const r of rows) {
+        const isHead = r.filter((it: any) => colRe.test(it.s.replace(/[().:]/g, ""))).length >= 2;
+        const parts = r.map((it: any) => {
+          if (!isHead && cols.length >= 2 && /^-?\(?[\d,]+\.\d{1,2}\)?(\s?(cr|dr))?$/i.test(it.s)) {
+            const cx = it.x + it.w / 2;
+            let best = cols[0];
+            for (const c of cols) if (Math.abs(c.cx - cx) < Math.abs(best.cx - cx)) best = c;
+            return `${it.s} [${best.name}]`;
+          }
+          return it.s;
+        });
+        out += parts.join("  ") + "\n";
+      }
     }
     return out.trim();
   };
@@ -282,3 +308,4 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
     </div>
   );
 }
+
