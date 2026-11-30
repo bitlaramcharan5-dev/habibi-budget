@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { AGENTS } from "@/lib/agents";
-import { LogOut, PlayCircle, Mail, Wallet, Home, Users, MapPin, Pencil, Bell, BellRing } from "lucide-react";
+import { LogOut, PlayCircle, Mail, Wallet, Home, Users, MapPin, Pencil, Bell, BellRing, ChevronDown } from "lucide-react";
 import { personaInfo, aed, rentFacts } from "@/lib/finance";
 import { extras, NotifPrefs } from "@/lib/extras";
 import { notificationSupport, askPermission, testNotification } from "@/lib/reminders";
@@ -48,6 +48,7 @@ export default function ProfileView({ profile, email, demoMode, onSignOut, onOpe
   profile: any; email: string | null; demoMode: boolean; onSignOut: () => void; onOpenTour: () => void; onUpdate: (patch: any) => void;
 }) {
   const [edit, setEdit] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<NotifPrefs>(extras.prefs());
   const [perm, setPerm] = useState<string>("default");
   const [f, setF] = useState<any>({});
@@ -110,6 +111,39 @@ export default function ProfileView({ profile, email, demoMode, onSignOut, onOpe
 
       <button onClick={onOpenTour} className="btn-ghost w-full rounded-2xl py-3.5 flex items-center justify-center gap-2 font-bold text-sm"><PlayCircle className="h-5 w-5" />Take the 1 minute tour</button>
 
+      {/* Agents guide */}
+      <div className="fade-up fade-up-4">
+        <p className="eyebrow mb-1">Meet your 7 helpers</p>
+        <p className="text-xs text-brand-muted mb-3">Tap a helper to see who it is and how it helps. You talk to all of them in Majlis.</p>
+        <div className="space-y-2.5">
+          {AGENT_GUIDE.map(a => {
+            const ag = AGENTS[a.key];
+            const isOpen = open === a.key;
+            return (
+              <div key={a.key} className="card overflow-hidden">
+                <button onClick={() => setOpen(isOpen ? null : a.key)} className="w-full flex items-center justify-between px-4 py-3.5 text-left">
+                  <div className="flex items-center space-x-3">
+                    <span className="text-2xl">{ag.icon}</span>
+                    <div>
+                      <p className="font-display font-bold text-sm text-brand-ink">{ag.name}</p>
+                      <p className="text-[11px] text-brand-muted">{ag.role}</p>
+                    </div>
+                  </div>
+                  <ChevronDown className={`h-4 w-4 text-brand-muted transition ${isOpen ? "rotate-180" : ""}`} />
+                </button>
+                {isOpen && (
+                  <div className="px-4 pb-4 space-y-2 text-[13px] text-brand-ink/80 leading-snug">
+                    <p><span className="font-semibold text-brand-ink">Who: </span>{a.who}</p>
+                    <p><span className="font-semibold text-brand-ink">How it helps: </span>{a.helps}</p>
+                    <p><span className="font-semibold text-brand-ink">Try asking: </span>&ldquo;{a.ask}&rdquo;</p>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       <button onClick={onSignOut} className="w-full rounded-2xl py-3.5 border border-[#FFD3C6] text-[#C2452B] bg-white flex items-center justify-center gap-2 font-bold text-sm hover:bg-[#FFF0EB]">
         <LogOut className="h-4 w-4" /><span>{demoMode ? "Exit demo and clear data" : "Sign out"}</span>
       </button>
@@ -137,3 +171,4 @@ export default function ProfileView({ profile, email, demoMode, onSignOut, onOpe
     </div>
   );
 }
+
