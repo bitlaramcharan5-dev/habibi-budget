@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Upload, Lock, ClipboardPaste, Plus, Trash2, Pencil, Search, FileText, CheckCircle2, AlertCircle } from "lucide-react";
 import { CATEGORY_DEFS, CATEGORY_EMOJI, CATEGORY_GROUP, normalizeCategory, isIncome, aed } from "@/lib/finance";
 import { Sheet, EmptyState } from "@/components/ui";
@@ -8,6 +8,8 @@ import { Sheet, EmptyState } from "@/components/ui";
 type PendingFile = { name: string; ext: string; buffer: ArrayBuffer | null; text: string | null };
 export interface ImportSummary { added: number; skipped: number; spend: number; income: number; review: number }
 
+const BUILD = process.env.NEXT_PUBLIC_BUILD || "dev";
+const BUILT = process.env.NEXT_PUBLIC_BUILD_TIME || "";
 const GROUPS = Array.from(new Set(CATEGORY_DEFS.map(c => c.group)));
 
 function CategorySelect({ value, onChange, className = "" }: { value: string; onChange: (v: string) => void; className?: string }) {
@@ -47,6 +49,35 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
   };
   const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
   const inApp = /FBAN|FBAV|Instagram|WhatsApp|Snapchat|Telegram|GSA\/|; wv\)|Line\/|MicroMessenger|TikTok/i.test(ua);
+  const [stale, setStale] = useState(false);
+  useEffect(() => {
+    dbg(`Page build ${BUILD}`);
+    dbg(`Browser: ${ua.replace(/^Mozilla\/5\.0 /, "").slice(0, 90)}`);
+    const onErr = (ev: ErrorEvent) => dbg(`Page error: ${ev.message}`);
+    const onRej = (ev: PromiseRejectionEvent) => dbg(`Page error: ${String((ev.reason && ev.reason.message) || ev.reason)}`);
+    window.addEventListener("error", onErr);
+    window.addEventListener("unhandledrejection", onRej);
+    // Is this the newest version? Also wakes the server.
+    fetch("/api/version?t=" + Date.now(), { cache: "no-store" }).then(r => r.json()).then(d => {
+      if (d?.build && BUILD !== "dev" && d.build !== BUILD) {
+        setStale(true);
+        dbg(`This page is old (${BUILD}), newest is ${d.build}`);
+        let tried = false;
+        try { tried = sessionStorage.getItem("habibi_reloaded") === d.build; sessionStorage.setItem("habibi_reloaded", d.build); } catch {}
+        if (!tried) hardReload();
+      } else dbg("Server reachable, page is the newest version");
+    }).catch(() => dbg("Could not reach the server yet (it may be waking up)"));
+    return () => { window.removeEventListener("error", onErr); window.removeEventListener("unhandledrejection", onRej); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const hardReload = async () => {
+    try {
+      const regs = await navigator.serviceWorker?.getRegistrations?.();
+      if (regs) for (const r of regs) await r.unregister();
+      if (typeof caches !== "undefined") for (const k of await caches.keys()) await caches.delete(k);
+    } catch {}
+    window.location.reload();
+  };
   const copyLink = async () => { try { await navigator.clipboard.writeText(window.location.href); dbg("Link copied. Paste it into Chrome."); } catch { dbg("Could not copy. Long-press the address and copy it."); } };
   const [loading, setLoading] = useState(false);
   const [stage, setStage] = useState("");
@@ -129,7 +160,9 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
     if (typeof P.withResolvers !== "function") P.withResolvers = function () { let resolve: any, reject: any; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
     const A: any = Array.prototype;
     if (typeof A.at !== "function") A.at = function (n: number) { const i = n < 0 ? this.length + n : n; return this[i]; };
+    dbg("Loading the PDF reader");
     const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    dbg("PDF reader loaded");
     pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
     const doc = await pdfjs.getDocument({ data: buffer, password: password || undefined }).promise;
     let out = "";
@@ -205,12 +238,14 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
     let lastMsg = "";
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        const res = await fetch("/api/parse-statement", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileContent: content.slice(0, 30000), fileType: type, pdfPassword: null }) });
+        const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 150000);
+        const res = await fetch("/api/parse-statement", { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileContent: content.slice(0, 30000), fileType: type, pdfPassword: null }) });
+        clearTimeout(tm); dbg(`Sorter answered: HTTP ${res.status}`);
         const data = await res.json().catch(() => ({}));
         if (res.ok) return data;
         lastMsg = data.error || `Server said ${res.status}`;
         if (![502, 503, 504, 429].includes(res.status)) break;
-      } catch (e: any) { lastMsg = "Could not reach the server"; }
+      } catch (e: any) { lastMsg = e?.name === "AbortError" ? "The server took too long (over 2 minutes)" : "Could not reach the server"; dbg(`Sorter call failed: ${lastMsg}`); }
       setStage(attempt === 0 ? "The server is waking up, one moment" : "Still waking up, trying again");
       await new Promise(r => setTimeout(r, 2500));
     }
@@ -293,7 +328,8 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
 
       {/* Import */}
       <div className="card p-4 space-y-3">
-        <div className="flex items-center gap-2 text-sm font-bold"><FileText className="h-4 w-4 text-brand-mid" />Import a statement</div>
+        <div className="flex items-center gap-2 text-sm font-bold"><FileText className="h-4 w-4 text-brand-mid" />Import a statement<span className="ml-auto text-[9px] font-normal text-brand-muted" data-testid="build-stamp">Build {BUILD}{BUILT ? " · " + new Date(BUILT).toLocaleString("en-GB", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) + " IST" : ""}</span></div>
+        {stale && <button type="button" onClick={hardReload} className="w-full rounded-2xl bg-[#FFF3CD] p-3 text-[11px] font-bold text-[#7A5B00]">A newer version is ready. Tap to refresh.</button>}
         {inApp && (
           <div className="rounded-2xl bg-[#FFF3CD] p-3 text-[11px] text-[#7A5B00] space-y-2">
             <p className="font-bold">You are inside an app's built-in browser. File picking often does not work here.</p>
