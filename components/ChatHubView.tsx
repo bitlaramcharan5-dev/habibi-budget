@@ -6,6 +6,7 @@ import AgentsTour from "@/components/AgentsTour";
 import { supabase } from "@/lib/supabase";
 import { Send, Flame, ArrowUpRight, RotateCcw } from "lucide-react";
 import { Profile, Tx, Bill, personaInfo } from "@/lib/finance";
+import { extras } from "@/lib/extras";
 
 interface ChatMessage { id: string; sender: "ai" | "user"; text: string; agent?: AgentKey; chips?: string[]; failed?: boolean }
 
@@ -59,7 +60,7 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
       for (let attempt = 0; attempt < 3 && !ok; attempt++) {
         try {
           const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ message: text, history, activeAgent: roast ? "SAVAGE_HABIBI" : forced, userProfile, transactions: transactions.slice(0, 300), bills, learned }) });
+            body: JSON.stringify({ message: text, history, activeAgent: roast ? "SAVAGE_HABIBI" : forced, userProfile, transactions: transactions.slice(0, 300), bills, learned, goals: extras.goals() }) });
           data = await res.json().catch(() => ({}));
           ok = res.ok && !!data.reply;
           if (!ok && ![502, 503, 504].includes(res.status)) break;
@@ -172,4 +173,5 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
 </div>
   );
 }
+
 
