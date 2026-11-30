@@ -38,6 +38,16 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
   const [isProtected, setIsProtected] = useState(false);
   const [pending, setPending] = useState<PendingFile | null>(null);
   const [pastedSms, setPastedSms] = useState("");
+  const [pastedStmt, setPastedStmt] = useState("");
+  const [log, setLog] = useState<string[]>([]);
+  const dbg = (m: string) => {
+    const t = new Date().toTimeString().slice(0, 8);
+    try { console.log("[habibi picker]", m); } catch {}
+    setLog(prev => [...prev.slice(-7), `${t} ${m}`]);
+  };
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+  const inApp = /FBAN|FBAV|Instagram|WhatsApp|Snapchat|Telegram|GSA\/|; wv\)|Line\/|MicroMessenger|TikTok/i.test(ua);
+  const copyLink = async () => { try { await navigator.clipboard.writeText(window.location.href); dbg("Link copied. Paste it into Chrome."); } catch { dbg("Could not copy. Long-press the address and copy it."); } };
   const [loading, setLoading] = useState(false);
   const [stage, setStage] = useState("");
   const [error, setError] = useState("");
@@ -47,10 +57,13 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
   const [pickIndex, setPickIndex] = useState<number | null>(null);
 
   const armPickerWatch = () => {
+    dbg("Tapped the file button");
     (window as any).__habibiGotFile = false;
     const onFocus = () => {
       window.removeEventListener("focus", onFocus);
+      dbg("Back from the picker");
       setTimeout(() => {
+        if (!(window as any).__habibiGotFile) dbg("No file reached the page after the picker closed");
         if (!(window as any).__habibiGotFile) setError("No file came through from your phone's picker. If you did pick one, try the basic picker below, save the PDF to Downloads first, or open this page in Chrome instead of an in-app browser.");
       }, 1800);
     };
@@ -61,6 +74,8 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
     const inputEl = e.target;
     const file = inputEl.files?.[0];
     (window as any).__habibiGotFile = true;
+    dbg(`Picker returned ${inputEl.files?.length || 0} file(s)`);
+    if (file) dbg(`${file.name} | ${file.type || "no type"} | ${file.size} bytes`);
     if (!file) { setError("The picker returned no file. Try the basic picker below."); return; }
     setLoading(true); setStage("Opening your file"); setError(""); setFileText("");
     let ext = (file.name.split(".").pop() || "").toLowerCase();
@@ -72,6 +87,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
       else if (head[0] === 0xd0 && head[1] === 0xcf) ext = "xls";
     } catch {}
     setFileType(ext);
+    dbg(`Reading it as: ${ext || "unknown"}`);
     try {
       if (ext === "pdf") {
         const buffer = await file.arrayBuffer();
@@ -203,13 +219,14 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
         setFileText(content);
       }
       let type = fileType;
+      if (!content && pastedStmt.trim()) { content = pastedStmt.trim(); type = "pasted-statement"; }
       if (!content && pastedSms.trim()) { content = pastedSms.trim(); type = "sms-text"; }
       if (!content) { setError("Choose a statement file or paste SMS text first."); return; }
       setStage("Sorting into categories");
       const data = await callParser(content, type);
       if (data.transactions?.length) {
         onImportComplete(data.transactions);
-        setPending(null); setFileText(""); setPastedSms(""); setIsProtected(false);
+        setPending(null); setFileText(""); setPastedSms(""); setPastedStmt(""); setIsProtected(false);
       } else setError("We found no transactions in that. Try a different file or paste the raw text.");
     } catch (err: any) { setError(err?.message || "Something went wrong. Try again."); }
     finally { setLoading(false); setStage(""); }
@@ -239,7 +256,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
     return true;
   }), [transactions, filter, query]);
   const reviewCount = transactions.filter(t => t.category === "Uncategorized").length;
-  const ready = !!pending || !!fileText || !!pastedSms.trim();
+  const ready = !!pending || !!fileText || !!pastedSms.trim() || !!pastedStmt.trim();
 
   return (
     <div className="p-4 space-y-4 max-w-md mx-auto tab-enter">
@@ -261,16 +278,27 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
       {/* Import */}
       <div className="card p-4 space-y-3">
         <div className="flex items-center gap-2 text-sm font-bold"><FileText className="h-4 w-4 text-brand-mid" />Import a statement</div>
-        <div className="relative rounded-2xl border-2 border-dashed border-[#DCCBAA] bg-brand-mist p-6 text-center hover:bg-brand-foam/60 transition cursor-pointer">
-          <input type="file" onChange={handleFileChange} onClick={armPickerWatch} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" aria-label="Choose statement file" data-testid="file-input" />
-          <div className="mx-auto w-11 h-11 rounded-2xl bg-brand-foam flex items-center justify-center mb-2"><Upload className="h-5 w-5 text-brand-mid" /></div>
-          <p className="text-xs font-semibold">{pending ? pending.name : "Choose a PDF, CSV or Excel file"}</p>
-          <p className="text-[10px] text-brand-muted mt-1">Files are opened on your phone. Only the text is sent to the AI.</p>
+        {inApp && (
+          <div className="rounded-2xl bg-[#FFF3CD] p-3 text-[11px] text-[#7A5B00] space-y-2">
+            <p className="font-bold">You are inside an app's built-in browser. File picking often does not work here.</p>
+            <p>Open this page in Chrome or Safari, or use the paste box below.</p>
+            <button type="button" onClick={copyLink} className="rounded-full bg-white px-3 py-1.5 font-bold">Copy link to open in Chrome</button>
+          </div>
+        )}
+        <div className="rounded-2xl border-2 border-dashed border-[#DCCBAA] bg-brand-mist p-4 space-y-2">
+          <label htmlFor="stmt-file" className="flex items-center gap-2 text-xs font-bold"><Upload className="h-4 w-4 text-brand-mid" />{pending ? `Selected: ${pending.name}` : "1. Choose a PDF, CSV or Excel file"}</label>
+          <input id="stmt-file" type="file" onChange={handleFileChange} onClick={armPickerWatch} aria-label="Choose statement file" data-testid="file-input"
+            className="block w-full text-xs file:mr-3 file:rounded-full file:border-0 file:bg-[#1E5E46] file:px-4 file:py-2.5 file:text-xs file:font-bold file:text-white" />
+          <p className="text-[10px] text-brand-muted">Files are opened on your phone. Only the text is sent to the AI. Tip: save the PDF to Downloads first.</p>
         </div>
-        <div className="rounded-2xl bg-brand-mist px-3 py-2 text-[11px]">
-          <p className="font-semibold mb-1">Can't pick your file? Use this basic picker:</p>
-          <input type="file" onChange={handleFileChange} onClick={armPickerWatch} className="block w-full text-[11px]" aria-label="Basic file picker" data-testid="file-input-basic" />
-          <p className="text-brand-muted mt-1">Tip: save the PDF to your phone's Downloads first. Files that only live in WhatsApp or Drive sometimes cannot be opened by the browser.</p>
+        <div className="rounded-2xl bg-brand-mist p-3 space-y-2">
+          <label htmlFor="stmt-text" className="flex items-center gap-2 text-xs font-bold"><ClipboardPaste className="h-4 w-4 text-brand-mid" />2. Or paste your statement text</label>
+          <textarea id="stmt-text" value={pastedStmt} onChange={e => setPastedStmt(e.target.value)} rows={4} data-testid="stmt-text-input"
+            placeholder={"Open the statement, select all, copy, paste here.\n01 Nov  TALABAT DUBAI  85.00  1,915.00"} className="w-full input-soft rounded-2xl px-4 py-3 text-xs" />
+        </div>
+        <div className="rounded-xl bg-[#F3EEE2] px-3 py-2 text-[10px] font-mono text-brand-muted" data-testid="picker-log">
+          <p className="font-bold font-sans">What your phone sent (screenshot this if a file will not load):</p>
+          {log.length ? log.map((l, k) => <p key={k}>{l}</p>) : <p>Nothing yet. Tap the file button above.</p>}
         </div>
         {isProtected && (
           <div className="rounded-2xl bg-brand-peach p-3 space-y-2">
@@ -369,5 +397,6 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
     </div>
   );
 }
+
 
 
