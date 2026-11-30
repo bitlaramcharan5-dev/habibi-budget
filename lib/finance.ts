@@ -116,7 +116,7 @@ export function rentFacts(p: Profile, today = todayISO()): RentFacts {
 // must-haves: the app never treats them as spending to cut, and an unexpected one is an emergency.
 const MUST_GROUPS = ["Housing", "Bills & Telecom", "Health", "Transport", "Education"];
 const MUST_EXTRA = ["Groceries", "Kids & School Fees", "Nanny & Maid", "Baby & Kids Items", "Loan & EMI", "Remittance"];
-export const isMustHave = (cat: string): boolean => cat !== "Furniture & Home" && (MUST_GROUPS.includes(CATEGORY_GROUP[cat] || "") || MUST_EXTRA.includes(cat));
+export const isMustHave = (cat: string): boolean => cat !== "Furniture & Home" && cat !== "Fitness & Sports" && cat !== "Pets" && (MUST_GROUPS.includes(CATEGORY_GROUP[cat] || "") || MUST_EXTRA.includes(cat));
 
 const FIXED_CATS = ["Rent", "Rent Cheques", "Remittance", "Transfers", "Credit Card Payments", "Savings", "Investments"];
 
