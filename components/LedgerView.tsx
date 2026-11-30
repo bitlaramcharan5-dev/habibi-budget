@@ -46,10 +46,22 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
   const [showAdd, setShowAdd] = useState(false);
   const [pickIndex, setPickIndex] = useState<number | null>(null);
 
+  const armPickerWatch = () => {
+    (window as any).__habibiGotFile = false;
+    const onFocus = () => {
+      window.removeEventListener("focus", onFocus);
+      setTimeout(() => {
+        if (!(window as any).__habibiGotFile) setError("No file came through from your phone's picker. If you did pick one, try the basic picker below, save the PDF to Downloads first, or open this page in Chrome instead of an in-app browser.");
+      }, 1800);
+    };
+    window.addEventListener("focus", onFocus);
+  };
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const inputEl = e.target;
     const file = inputEl.files?.[0];
-    if (!file) return;
+    (window as any).__habibiGotFile = true;
+    if (!file) { setError("The picker returned no file. Try the basic picker below."); return; }
     setLoading(true); setStage("Opening your file"); setError(""); setFileText("");
     let ext = (file.name.split(".").pop() || "").toLowerCase();
     try {
@@ -250,10 +262,15 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
       <div className="card p-4 space-y-3">
         <div className="flex items-center gap-2 text-sm font-bold"><FileText className="h-4 w-4 text-brand-mid" />Import a statement</div>
         <div className="relative rounded-2xl border-2 border-dashed border-[#DCCBAA] bg-brand-mist p-6 text-center hover:bg-brand-foam/60 transition cursor-pointer">
-          <input type="file" onChange={handleFileChange} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Choose statement file" data-testid="file-input" />
+          <input type="file" onChange={handleFileChange} onClick={armPickerWatch} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" aria-label="Choose statement file" data-testid="file-input" />
           <div className="mx-auto w-11 h-11 rounded-2xl bg-brand-foam flex items-center justify-center mb-2"><Upload className="h-5 w-5 text-brand-mid" /></div>
           <p className="text-xs font-semibold">{pending ? pending.name : "Choose a PDF, CSV or Excel file"}</p>
           <p className="text-[10px] text-brand-muted mt-1">Files are opened on your phone. Only the text is sent to the AI.</p>
+        </div>
+        <div className="rounded-2xl bg-brand-mist px-3 py-2 text-[11px]">
+          <p className="font-semibold mb-1">Can't pick your file? Use this basic picker:</p>
+          <input type="file" onChange={handleFileChange} onClick={armPickerWatch} className="block w-full text-[11px]" aria-label="Basic file picker" data-testid="file-input-basic" />
+          <p className="text-brand-muted mt-1">Tip: save the PDF to your phone's Downloads first. Files that only live in WhatsApp or Drive sometimes cannot be opened by the browser.</p>
         </div>
         {isProtected && (
           <div className="rounded-2xl bg-brand-peach p-3 space-y-2">
@@ -352,4 +369,5 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
     </div>
   );
 }
+
 
