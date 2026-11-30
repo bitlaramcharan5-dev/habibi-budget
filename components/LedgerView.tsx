@@ -73,6 +73,11 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
   };
 
   const extractPdfText = async (buffer: ArrayBuffer, password: string): Promise<string> => {
+    // Older iPhone and Android browsers lack these; pdf.js needs them.
+    const P: any = Promise;
+    if (typeof P.withResolvers !== "function") P.withResolvers = function () { let resolve: any, reject: any; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
+    const A: any = Array.prototype;
+    if (typeof A.at !== "function") A.at = function (n: number) { const i = n < 0 ? this.length + n : n; return this[i]; };
     const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
     pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
     const doc = await pdfjs.getDocument({ data: buffer, password: password || undefined }).promise;
@@ -175,7 +180,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
       <div className="card p-4 space-y-3">
         <div className="flex items-center gap-2 text-sm font-bold"><FileText className="h-4 w-4 text-brand-mid" />Import a statement</div>
         <div className="relative rounded-2xl border-2 border-dashed border-[#DCCBAA] bg-brand-mist p-6 text-center hover:bg-brand-foam/60 transition cursor-pointer">
-          <input type="file" accept=".pdf,.csv,.xlsx,.xls,.txt" onChange={handleFileChange} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Choose statement file" data-testid="file-input" />
+          <input type="file" accept=".pdf,application/pdf,.csv,text/csv,.xlsx,.xls,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.txt,text/plain" onChange={handleFileChange} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Choose statement file" data-testid="file-input" />
           <div className="mx-auto w-11 h-11 rounded-2xl bg-brand-foam flex items-center justify-center mb-2"><Upload className="h-5 w-5 text-brand-mid" /></div>
           <p className="text-xs font-semibold">{pending ? pending.name : "Choose a PDF, CSV or Excel file"}</p>
           <p className="text-[10px] text-brand-muted mt-1">Files are opened on your phone. Only the text is sent to the AI.</p>
