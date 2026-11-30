@@ -263,7 +263,7 @@ export function factsBlock(p: Profile, txs: Tx[], bills: Bill[], today = todayIS
   if (f.hasData) {
     L.push(`Month ${f.month}: spent ${aed(f.spentTotal)} in total, of which ${aed(f.variableSpend)} is everyday spending (not rent or remittance). Money in per statement: ${aed(f.statementIncome)}.`);
     L.push(`Left to spend this month: ${aed(f.safeLeft)} (about ${aed(f.dailySafe)} a day, keeping a ${aed(f.buffer)} buffer).`);
-    L.push(`Must-have spending (needs: medical, transport and rides, fuel, car, bills, groceries, school, loans): ${aed(f.mustHaveSpend)}. Flexible spending (wants: cafes, dining, delivery, shopping, streaming, entertainment, travel): ${aed(f.flexibleSpend)}.`);
+    L.push(`Must-have spending (needs: medical, transport and rides, fuel, car, bills, fines and penalties, government and bank fees, groceries, school, loans): ${aed(f.mustHaveSpend)}. Flexible spending (wants: cafes, dining, delivery, shopping, streaming, entertainment, travel): ${aed(f.flexibleSpend)}.`);
     L.push("Spending by category: " + (f.categories.map(c => `${c.category} ${aed(c.total)} [${isMustHave(c.category) ? "must-have" : "flexible"}]${!isMustHave(c.category) && c.over !== undefined && c.over >= 0.2 ? ` (${Math.round(c.over * 100)}% over plan)` : ""}`).join("; ") || "none") + ".");
     L.push("Top merchants: " + f.topMerchants.map(m => `${m.merchant} ${aed(m.total)}`).join("; ") + ".");
   } else L.push("No transactions logged yet. If asked about spending, say so and suggest uploading a statement or adding one.");
