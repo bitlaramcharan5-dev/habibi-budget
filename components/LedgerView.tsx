@@ -94,13 +94,27 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
         if (last && Math.abs(last[0].y - it.y) <= 3) last.push(it); else rows.push([it]);
       }
       for (const r of rows) r.sort((a: any, b: any) => a.x - b.x);
-      const colRe = /^(debits?|withdrawals?|credits?|deposits?|balance|dr|cr|paid out|paid in|money out|money in)$/i;
+      const colWord = /(debits?|withdrawals?|credits?|deposits?|balance|paid out|paid in|money out|money in)/gi;
+      const headCols = (r: any[]) => {
+        const found: { name: string; cx: number }[] = [];
+        for (const it of r) {
+          const s: string = it.s;
+          if (s.length > 40) continue;
+          let m: RegExpExecArray | null;
+          colWord.lastIndex = 0;
+          while ((m = colWord.exec(s)) !== null) {
+            const frac = (m.index + m[0].length / 2) / Math.max(s.length, 1);
+            found.push({ name: m[0], cx: it.x + it.w * frac });
+          }
+        }
+        return found;
+      };
       for (const r of rows) {
-        const heads = r.filter((it: any) => colRe.test(it.s.replace(/[().:]/g, "")));
-        if (heads.length >= 2) cols = heads.map((h: any) => ({ name: h.s.replace(/[().:]/g, ""), cx: h.x + h.w / 2 }));
+        const h = headCols(r);
+        if (h.length >= 2) cols = h;
       }
       for (const r of rows) {
-        const isHead = r.filter((it: any) => colRe.test(it.s.replace(/[().:]/g, ""))).length >= 2;
+        const isHead = headCols(r).length >= 2;
         const parts = r.map((it: any) => {
           if (!isHead && cols.length >= 2 && /^-?\(?[\d,]+\.\d{1,2}\)?(\s?(cr|dr))?$/i.test(it.s)) {
             const cx = it.x + it.w / 2;
