@@ -47,10 +47,18 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
   const [pickIndex, setPickIndex] = useState<number | null>(null);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const inputEl = e.target;
+    const file = inputEl.files?.[0];
     if (!file) return;
     setLoading(true); setStage("Opening your file"); setError(""); setFileText("");
-    const ext = (file.name.split(".").pop() || "").toLowerCase();
+    let ext = (file.name.split(".").pop() || "").toLowerCase();
+    try {
+      const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+      const sig = String.fromCharCode(...Array.from(head.slice(0, 5)));
+      if (sig === "%PDF-" || file.type === "application/pdf") ext = "pdf";
+      else if (head[0] === 0x50 && head[1] === 0x4b) ext = "xlsx";
+      else if (head[0] === 0xd0 && head[1] === 0xcf) ext = "xls";
+    } catch {}
     setFileType(ext);
     try {
       if (ext === "pdf") {
@@ -69,7 +77,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
       }
     } catch (err: any) {
       setError(`Could not read ${file.name}: ${err?.message || err}`);
-    } finally { setLoading(false); setStage(""); }
+    } finally { setLoading(false); setStage(""); try { inputEl.value = ""; } catch {} }
   };
 
   const extractPdfText = async (buffer: ArrayBuffer, password: string): Promise<string> => {
@@ -83,6 +91,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
     const doc = await pdfjs.getDocument({ data: buffer, password: password || undefined }).promise;
     let out = "";
     let cols: { name: string; cx: number }[] = [];
+    let prevBal: number | null = null;
     for (let p = 1; p <= Math.min(doc.numPages, 30); p++) {
       const page = await doc.getPage(p);
       const content = await page.getTextContent();
@@ -115,8 +124,27 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
       }
       for (const r of rows) {
         const isHead = headCols(r).length >= 2;
+        const moneyRe = /^-?\(?[\d,]+\.\d{1,2}\)?(\s?(cr|dr))?$/i;
+        const val = (s: string) => parseFloat(s.replace(/[^0-9.]/g, ""));
+        const nums = isHead ? [] : r.filter((it: any) => moneyRe.test(it.s));
+        const rowText = r.map((it: any) => it.s).join(" ");
+        const deltaTag = new Map<any, string>();
+        if (nums.length === 1 && /opening|brought forward|b\/f|previous balance|balance forward/i.test(rowText)) {
+          prevBal = val(nums[0].s);
+        } else if (nums.length >= 2) {
+          const bal = val(nums[nums.length - 1].s);
+          if (prevBal !== null) {
+            const delta = bal - prevBal;
+            for (const cand of nums.slice(0, -1)) {
+              if (Math.abs(Math.abs(delta) - val(cand.s)) < 0.015) { deltaTag.set(cand, delta > 0 ? "Credit" : "Debit"); break; }
+            }
+          }
+          deltaTag.set(nums[nums.length - 1], "Balance");
+          prevBal = bal;
+        }
         const parts = r.map((it: any) => {
-          if (!isHead && cols.length >= 2 && /^-?\(?[\d,]+\.\d{1,2}\)?(\s?(cr|dr))?$/i.test(it.s)) {
+          if (deltaTag.has(it)) return `${it.s} [${deltaTag.get(it)}]`;
+          if (!isHead && cols.length >= 2 && moneyRe.test(it.s)) {
             const cx = it.x + it.w / 2;
             let best = cols[0];
             for (const c of cols) if (Math.abs(c.cx - cx) < Math.abs(best.cx - cx)) best = c;
