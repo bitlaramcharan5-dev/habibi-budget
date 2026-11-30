@@ -38,7 +38,7 @@ import { CATEGORIES, CATEGORY_EMOJI, CATEGORY_COLOR, CATEGORY_GROUP, CATEGORY_DE
 export { CATEGORIES, CATEGORY_EMOJI, CATEGORY_COLOR, CATEGORY_GROUP, CATEGORY_DEFS, normalizeCategory };
 export type { Learned };
 
-const INCOME_CATS = /^(salary|freelance & side income|bonus|refunds & cashback|family support received|other income|income|refund|deposit|credited)$/i;
+const INCOME_CATS = /^(salary|freelance & side income|bonus|refunds & cashback|family support received|other income|income|refund|deposit|credited|transfers)$/i;
 export const isIncome = (t: Tx) => Number(t.amount) > 0 && (INCOME_CATS.test(String(t.category || "")) || /salary|payroll|refund|cashback/i.test(String(t.merchant || "")));
 export const spendOf = (t: Tx) => (isIncome(t) ? 0 : Math.abs(Number(t.amount) || 0));
 
@@ -262,3 +262,4 @@ export function factsBlock(p: Profile, txs: Tx[], bills: Bill[], today = todayIS
   } else L.push("No transactions logged yet. If asked about spending, say so and suggest uploading a statement or adding one.");
   return L.join("\n");
 }
+
