@@ -52,6 +52,7 @@ export async function POST(req: NextRequest) {
     const message: string = String(body.message || "").slice(0, 1000);
     const history: { role: string; content: string }[] = Array.isArray(body.history) ? body.history.slice(-10) : [];
     const profile: Profile = body.userProfile || ({} as Profile);
+    const goals: { name: string; target: number; saved: number }[] = (Array.isArray(body.goals) ? body.goals : []).slice(0, 8).map((g: any) => ({ name: String(g?.name || "").slice(0, 40), target: Number(g?.target) || 0, saved: Number(g?.saved) || 0 })).filter((g: any) => g.name);
     const bills: Bill[] = Array.isArray(body.bills) ? body.bills : [];
     const txs: Tx[] = (Array.isArray(body.transactions) ? body.transactions : []).slice(0, 300).map((t: any) => ({
       merchant: String(t?.merchant || "?"), amount: Number(t?.amount) || 0, date: String(t?.date || "").slice(0, 10),
@@ -94,7 +95,7 @@ export async function POST(req: NextRequest) {
     const key = pickAgent(message, body.activeAgent);
     const agent = AGENTS[key];
     const info = personaInfo(profile);
-    const sys = `${agent.systemPrompt}\n\n${STYLE_RULES}\n\n${info.toneHint}\n\nCONTEXT: FIRST_MESSAGE=${first ? "yes" : "no"}; ALLOW_SLANG=${slang || "none"}.\n\nFACTS:\n${factsBlock(profile, txs, bills)}`;
+    const sys = `${agent.systemPrompt}\n\n${STYLE_RULES}\n\n${info.toneHint}\n\nCONTEXT: FIRST_MESSAGE=${first ? "yes" : "no"}; ALLOW_SLANG=${slang || "none"}.\n\nFACTS:\n${factsBlock(profile, txs, bills)}\nGoals: ${goals.length ? goals.map(g => `${g.name} (saved ${aed(g.saved)} of ${aed(g.target)})`).join("; ") : "none set"}.`;
     const messages: any[] = [
       { role: "system", content: sys },
       ...history.filter(h => h && (h.role === "user" || h.role === "assistant")).map(h => ({ role: h.role, content: String(h.content).slice(0, 600) })),
