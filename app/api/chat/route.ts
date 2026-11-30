@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
     if (/where did (my )?money go|biggest (category|spend|expense)|top (category|categories|spending)|how much (did i|have i) spen[dt]|what did i spend/.test(m)) {
       if (!f.hasData) return NextResponse.json({ reply: `${hello}I have no transactions yet. Upload a statement or paste a bank SMS in Ledger and I will break it down.`, agent: "ANALYST", chips: ["How do I add a statement?"] });
       const top = f.categories.filter(c => !/^Rent/.test(c.category)).slice(0, 3).map(c => `${c.category} ${aed(c.total)}`).join(", ");
-      const reply = `${hello}You spent ${aed(f.spentTotal)} in ${f.month}, ${aed(f.variableSpend)} of it everyday spending. Biggest everyday categories: ${top || "none yet"}.`;
+      const reply = `${hello}You spent ${aed(f.spentTotal)} in ${f.month}, ${aed(f.mustHaveSpend)} on must-haves like transport, health and bills, and ${aed(f.flexibleSpend)} on flexible wants. Biggest categories: ${top || "none yet"}.`;
       return NextResponse.json({ reply, agent: "ANALYST", chips: chipsFor("spend", { hasRent: r.hasRent, hasData: true }) });
     }
 
@@ -122,4 +122,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: error.message || "Something went wrong." }, { status: 500 });
   }
 }
+
 
