@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { demoStore } from "@/lib/storage";
 import { extras, Goal, InboxItem } from "@/lib/extras";
@@ -48,8 +48,11 @@ export default function Home_() {
   const loadExtras = () => { setBills(extras.bills()); setGoals(extras.goals()); setLearned(loadLearned()); setInbox(extras.inbox()); };
   const withExtra = (p: any) => { try { return { ...p, ...JSON.parse(localStorage.getItem(EXTRA_KEY) || "{}") }; } catch { return p; } };
 
+  // Show the splash only on the first load. Android Chrome fires an auth event every time the tab comes back from the file picker; a splash then would unmount the Ledger and lose the picked file.
+  const everLoaded = useRef(false);
+  const lastUid = useRef<string | null>(null);
   const fetchData = useCallback(async () => {
-    setLoading(true);
+    if (!everLoaded.current) { setLoading(true); everLoaded.current = true; }
     loadExtras();
     const loadDemo = () => { setDemoMode(true); setProfile(demoStore.loadProfile()); setTransactions(demoStore.loadTransactions()); };
     if (!isSupabaseConfigured) {
@@ -57,8 +60,8 @@ export default function Home_() {
       setLoading(false); return;
     }
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { if (demoStore.isDemo()) loadDemo(); else setNeedsAuth(true); setLoading(false); return; }
-    setNeedsAuth(false); setUserId(user.id); setEmail(user.email || null);
+    if (!user) { lastUid.current = null; if (demoStore.isDemo()) loadDemo(); else setNeedsAuth(true); setLoading(false); return; }
+    lastUid.current = user.id; setNeedsAuth(false); setUserId(user.id); setEmail(user.email || null);
     const { data: prof } = await supabase.from("profiles").select("*").eq("id", user.id).single();
     if (prof) {
       setProfile(withExtra(prof));
@@ -76,7 +79,11 @@ export default function Home_() {
   useEffect(() => {
     fetchData();
     if (isSupabaseConfigured) {
-      const { data: { subscription } } = supabase.auth.onAuthStateChange(() => fetchData());
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+        if (event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") return;
+        if (event === "SIGNED_IN" && session?.user?.id && session.user.id === lastUid.current) return;
+        fetchData();
+      });
       return () => subscription.unsubscribe();
     }
   }, [fetchData]);
@@ -224,3 +231,4 @@ export default function Home_() {
     </div>
   );
 }
+
