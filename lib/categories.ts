@@ -202,6 +202,7 @@ export type Learned = Record<string, string>;
 // Checked before the UAE reference list: payment-app and channel names that would otherwise match a shop word.
 const PRIORITY: [RegExp, string][] = [
   [/apple\.com\/bill|apple com bill|itunes|icloud|google play|google \*/, "Apps & Cloud"],
+  [/\batm\b|cash withdrawal|cash advance/, "ATM Withdrawals"],
   [/instashop/, "Groceries"],
   [/vox cinemas|reel cinemas|novo cinemas|cinepolis|\bcinemas?\b|ice rink|ice skating|dubai parks|motiongate|legoland|ski dubai/, "Entertainment & Cinema"],
   [/^(emirates nbd|enbd|adcb|mashreq|mashreq bank|fab|first abu dhabi bank|rakbank|cbd|dubai islamic bank|dib)$/, "Uncategorized"],
