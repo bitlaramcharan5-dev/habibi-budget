@@ -10,6 +10,7 @@ import { Sheet } from "@/components/ui";
 
 export const AGENT_GUIDE: { key: keyof typeof AGENTS; who: string; helps: string; ask: string }[] = [
   { key: "ORCHESTRATOR", who: "Your main buddy.", helps: "Answers quick money questions and quietly brings in the right specialist.", ask: "Where did my money go?" },
+  { key: "SAVAGE_HABIBI", who: "The roaster. Switch on Roast mode in Chat.", helps: "Teases your spending habits with a smile, using your real numbers. Fun, never mean.", ask: "Roast my spending" },
   { key: "COACH", who: "Savings coach.", helps: "One small task at a time, based on your numbers.", ask: "Help me save more" },
   { key: "ANALYST", who: "Spending analyst.", helps: "Explains your categories and top merchants.", ask: "What was my biggest category?" },
   { key: "SCOUT", who: "Everyday savings.", helps: "General ways to spend less on a category.", ask: "How can I spend less on delivery?" },
