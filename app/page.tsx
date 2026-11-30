@@ -9,9 +9,11 @@ import DashboardView from "@/components/DashboardView";
 import ChatHubView from "@/components/ChatHubView";
 import LedgerView from "@/components/LedgerView";
 import WealthWallView from "@/components/WealthWallView";
-import { LayoutDashboard, MessageSquareCode, Receipt, Landmark, LogOut, Sparkles } from "lucide-react";
+import ProfileView from "@/components/ProfileView";
+import TourModal from "@/components/TourModal";
+import { LayoutDashboard, MessageSquareCode, Receipt, Landmark, UserRound, Sparkles } from "lucide-react";
 
-type ActiveTab = "oasis" | "majlis" | "ledger" | "wealth";
+type ActiveTab = "oasis" | "majlis" | "ledger" | "wealth" | "profile";
 
 export default function Home() {
   const [loading, setLoading] = useState(true);
@@ -19,6 +21,8 @@ export default function Home() {
   const [demoMode, setDemoMode] = useState(false);
   const [insight, setInsight] = useState("");
   const [userId, setUserId] = useState<string | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
+  const [showTour, setShowTour] = useState(false);
   const [profile, setProfile] = useState<any>(null);
   const [transactions, setTransactions] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<ActiveTab>("oasis");
@@ -50,6 +54,7 @@ export default function Home() {
     }
     setNeedsAuth(false);
     setUserId(user.id);
+    setEmail(user.email || null);
     const { data: prof } = await supabase.from("profiles").select("*").eq("id", user.id).single();
     if (prof) {
       setProfile(prof);
@@ -90,6 +95,19 @@ export default function Home() {
       } catch (e) {}
     })();
   }, [profile, transactions]);
+
+  // First-time tutorial, shown once after onboarding
+  useEffect(() => {
+    if (!profile) return;
+    try {
+      if (!localStorage.getItem("habibi_tour_seen")) setShowTour(true);
+    } catch (e) {}
+  }, [profile]);
+
+  const closeTour = () => {
+    try { localStorage.setItem("habibi_tour_seen", "1"); } catch (e) {}
+    setShowTour(false);
+  };
 
   useEffect(() => {
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
@@ -175,6 +193,8 @@ export default function Home() {
     setProfile(null);
     setTransactions([]);
     setUserId(null);
+    setEmail(null);
+    setActiveTab("oasis");
     setNeedsAuth(true);
   };
 
@@ -234,6 +254,7 @@ export default function Home() {
         {activeTab === "majlis" && <ChatHubView userProfile={profile} transactions={transactions} userId={userId} demoMode={demoMode} />}
         {activeTab === "ledger" && <LedgerView onImportComplete={handleImportComplete} transactions={transactions} onAdd={handleAddTransaction} onDelete={handleDeleteTransaction} onEdit={handleEditTransaction} />}
         {activeTab === "wealth" && <WealthWallView userProfile={profile} />}
+        {activeTab === "profile" && <ProfileView profile={profile} email={email} demoMode={demoMode} onSignOut={handleSignOut} onOpenTour={() => setShowTour(true)} />}
       </div>
 
       {/* Bottom Navigation Bar */}
@@ -271,13 +292,15 @@ export default function Home() {
         </button>
 
         <button
-          onClick={handleSignOut}
-          className="flex flex-col items-center space-y-0.5 text-[#9AB3A6] hover:text-rose-500 transition"
+          onClick={() => setActiveTab("profile")}
+          className={`flex flex-col items-center space-y-0.5 ${activeTab === "profile" ? "text-brand-ink" : "text-[#9AB3A6]"}`}
         >
-          <LogOut className="h-5 w-5" />
-          <span className="text-[10px] font-semibold">Sign out</span>
+          <UserRound className="h-5 w-5" />
+          <span className="text-[10px] font-semibold">Profile</span>
         </button>
       </nav>
+      {showTour && <TourModal onClose={closeTour} />}
     </div>
   );
 }
+
