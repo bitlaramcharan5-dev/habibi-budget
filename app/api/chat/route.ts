@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
     const m = message.toLowerCase();
 
     // ---- Answers the code can give exactly. The model never touches these numbers. ----
-    if (/afford|can i (buy|get|spend|splurge)|should i (buy|get|spend)|worth (it|buying)|ok to (buy|spend)|enough (money )?(for|to)/.test(m)) {
+    if (/afford|(?<!how )(?<!what )can i (buy|get|splurge|spend (aed )?\d)|should i (buy|get|spend (aed )?\d)|worth (it|buying)|ok to (buy|spend)|enough (money )?(for|to)/.test(m)) {
       const amt = extractAmount(message);
       if (!amt) return NextResponse.json({ reply: `${hello}How much is it, in AED? I will check it against what is left this month.`, agent: "ORCHESTRATOR", chips: ["Can I afford 500 AED?", "Can I afford 2,500 AED?", "Can I afford 100 AED?"] });
       const a = canAfford(profile, txs, amt, bills);
@@ -122,3 +122,4 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: error.message || "Something went wrong." }, { status: 500 });
   }
 }
+
