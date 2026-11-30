@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
 
     // De-duplicate transactions seen at chunk boundaries.
     const seen = new Set<string>();
-    const transactions = all.map(t => ({ ...t, category: normalizeCategory(String(t.merchant), String(t.category || "")) })).filter(t => {
+    const transactions = all.map(t => { const mk = String(t.merchant).toLowerCase().slice(0, 12); const line = fileContent.split(/\r?\n/).find((l: string) => l.toLowerCase().includes(mk)) || ""; const category = /\b(salary|payroll|wps)\b/i.test(line) ? "Salary" : normalizeCategory(String(t.merchant), String(t.category || "")); const inc = ["Salary","Freelance & Side Income","Bonus","Refunds & Cashback","Family Support Received","Other Income"].includes(category); return { ...t, category, amount: inc ? Math.abs(Number(t.amount)) : Number(t.amount) }; }).filter(t => {
       const k = `${t.merchant}|${t.amount}|${t.date}`;
       if (seen.has(k)) return false;
       seen.add(k);
