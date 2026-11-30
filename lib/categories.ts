@@ -94,6 +94,8 @@ const ALIAS: Record<string, string> = {
 // [pattern, category]. First match wins, so specific rules come before broad ones.
 // Patterns run on a cleaned merchant string (POS prefixes, store numbers and city names removed) and on the raw text.
 const RULES: [RegExp, string][] = [
+  [/\bnol\b|nol card|nol top/, "Metro, Bus & Nol"],
+  [/(dubai )?parks and resorts|dubai parks|motiongate|legoland|img worlds|ferrari world|yas waterworld|ice rink|ice skating|ski dubai|aquaventure|wild wadi|dubai aquarium|bowling|arcade|sky views/, "Entertainment & Cinema"],
   [/\bsalary\b|payroll|\bwps\b|wages/, "Salary"],
   [/freelance|invoice payment|consulting fee|side income|gig payment/, "Freelance & Side Income"],
   [/\bbonus\b|incentive|commission received/, "Bonus"],
@@ -217,4 +219,5 @@ export function categoryListText(): string {
   for (const c of CATEGORY_DEFS) (groups[c.group] = groups[c.group] || []).push(`${c.emoji} ${c.name}`);
   return Object.entries(groups).map(([g, items]) => `${g}: ${items.join(", ")}`).join("\n");
 }
+
 
