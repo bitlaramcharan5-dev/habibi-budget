@@ -66,7 +66,7 @@ export default function Home() {
 
   // Cleo-style spending insight banner, refreshed when transactions change
   useEffect(() => {
-    if (!profile || transactions.length === 0) return;
+    if (!profile || transactions.length === 0) { setInsight(""); return; }
     const total = transactions.reduce((s, t) => s + (Number(t.amount) || 0), 0);
     const key = `${transactions.length}-${Math.round(total)}`;
     try {
@@ -194,6 +194,8 @@ export default function Home() {
     setTransactions([]);
     setUserId(null);
     setEmail(null);
+    setInsight("");
+    try { localStorage.removeItem("habibi_insight"); } catch (e) {}
     setActiveTab("oasis");
     setNeedsAuth(true);
   };
