@@ -186,6 +186,9 @@ export function normalizeCategory(merchant: string, suggested?: string, learned?
   const key = merchantKey(merchant);
   if (learned && key && learned[key] && CATEGORIES.includes(learned[key])) return learned[key];
   const cleaned = cleanMerchant(merchant);
+  const sug = String(suggested || "").trim().toLowerCase();
+  const incomeHit = ["Salary","Freelance & Side Income","Bonus","Refunds & Cashback","Family Support Received","Other Income"].find(k => k.toLowerCase() === sug);
+  if (incomeHit) return incomeHit;
   for (const [re, cat] of RULES) if (re.test(cleaned)) return cat;
   const c = String(suggested || "").trim();
   const exact = CATEGORIES.find(k => k.toLowerCase() === c.toLowerCase());
