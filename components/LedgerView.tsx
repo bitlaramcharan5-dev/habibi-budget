@@ -73,6 +73,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const inputEl = e.target;
     const file = inputEl.files?.[0];
+    try { (window as any).__habibiChange = ((window as any).__habibiChange || 0) + 1; } catch {}
     (window as any).__habibiGotFile = true;
     dbg(`Picker returned ${inputEl.files?.length || 0} file(s)`);
     if (file) dbg(`${file.name} | ${file.type || "no type"} | ${file.size} bytes`);
@@ -88,26 +89,38 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
     } catch {}
     setFileType(ext);
     dbg(`Reading it as: ${ext || "unknown"}`);
+    let autoRun: (() => Promise<void>) | null = null;
     try {
       if (ext === "pdf") {
         const buffer = await file.arrayBuffer();
-        setPending({ name: file.name, ext, buffer, text: null });
+        const pf0: PendingFile = { name: file.name, ext, buffer, text: null };
+        setPending(pf0);
         setIsProtected(true);
+        dbg(`File read into memory: ${buffer.byteLength} bytes`);
+        autoRun = () => processFile(pf0, "pdf", "");
       } else if (ext === "xlsx" || ext === "xls") {
         const buffer = await file.arrayBuffer();
         const XLSX = await import("xlsx");
         const wb = XLSX.read(buffer, { type: "array" });
         const csv = XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]]);
-        setPending({ name: file.name, ext, buffer: null, text: csv }); setFileText(csv); setIsProtected(false);
+        const pf1: PendingFile = { name: file.name, ext, buffer: null, text: csv };
+        setPending(pf1); setFileText(csv); setIsProtected(false);
+        dbg(`Spreadsheet read: ${csv.length} characters`);
+        autoRun = () => processFile(pf1, ext, csv);
       } else if (!["csv", "txt", "tsv"].includes(ext) && !/^text\//.test(file.type || "")) {
         setError(`This file type (${ext || file.type || "unknown"}) is not supported. Choose a PDF, CSV or Excel statement.`);
       } else {
         const text = await file.text();
-        setPending({ name: file.name, ext, buffer: null, text }); setFileText(text); setIsProtected(false);
+        const pf2: PendingFile = { name: file.name, ext, buffer: null, text };
+        setPending(pf2); setFileText(text); setIsProtected(false);
+        dbg(`Text file read: ${text.length} characters`);
+        autoRun = () => processFile(pf2, ext, text);
       }
     } catch (err: any) {
+      dbg(`Could not read the file: ${err?.message || err}`);
       setError(`Could not read ${file.name}: ${err?.message || err}`);
     } finally { setLoading(false); setStage(""); try { inputEl.value = ""; } catch {} }
+    if (autoRun) await autoRun();
   };
 
   const extractPdfText = async (buffer: ArrayBuffer, password: string): Promise<string> => {
@@ -204,31 +217,34 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
     throw new Error(lastMsg || "Extraction failed");
   };
 
-  const processFile = async () => {
+  const processFile = async (pf: PendingFile | null = pending, ft: string = fileType, txt: string = fileText) => {
     setLoading(true); setError(""); setStage("Reading your statement");
     try {
-      let content = fileText;
-      if (pending?.ext === "pdf" && pending.buffer) {
-        try { content = await extractPdfText(pending.buffer.slice(0), pdfPassword); }
+      let content = txt;
+      if (pf?.ext === "pdf" && pf.buffer) {
+        dbg("Reading the PDF text");
+        try { content = await extractPdfText(pf.buffer.slice(0), pdfPassword); }
         catch (err: any) {
-          const msg = String(err?.message || err);
+          const msg = String(err?.message || err); dbg(`PDF read failed: ${msg}`);
           setError(/password/i.test(msg) ? (pdfPassword ? "Wrong password for this PDF. Check it and try again." : "This PDF is locked. Enter its password above.") : `Could not open the PDF: ${msg}`);
           return;
         }
         if (content.length < 30) { setError("Almost no text came out of this PDF. It is probably a scanned image, which we cannot read yet. Export a CSV or Excel statement, or paste the SMS alerts instead."); return; }
-        setFileText(content);
+        setFileText(content); dbg(`PDF text read: ${content.length} characters`);
       }
-      let type = fileType;
+      let type = ft;
       if (!content && pastedStmt.trim()) { content = pastedStmt.trim(); type = "pasted-statement"; }
       if (!content && pastedSms.trim()) { content = pastedSms.trim(); type = "sms-text"; }
       if (!content) { setError("Choose a statement file or paste SMS text first."); return; }
       setStage("Sorting into categories");
+      dbg(`Sending ${content.length} characters to the AI sorter`);
       const data = await callParser(content, type);
+      dbg(`Sorter returned ${data.transactions?.length || 0} transactions`);
       if (data.transactions?.length) {
         onImportComplete(data.transactions);
         setPending(null); setFileText(""); setPastedSms(""); setPastedStmt(""); setIsProtected(false);
       } else setError("We found no transactions in that. Try a different file or paste the raw text.");
-    } catch (err: any) { setError(err?.message || "Something went wrong. Try again."); }
+    } catch (err: any) { dbg(`Error: ${err?.message || err}`); setError(err?.message || "Something went wrong. Try again."); }
     finally { setLoading(false); setStage(""); }
   };
 
@@ -311,7 +327,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
           placeholder={"AED 45.00 spent at CARIBOU COFFEE on 12-11-2026\nAED 320.00 spent at TALABAT on 13-11-2026"} className="w-full input-soft rounded-2xl px-4 py-3 text-xs" />
         {error && <div className="flex gap-2 bg-[#FFE3DD] rounded-2xl p-3 text-[11px] text-[#9B2C1C]"><AlertCircle className="h-4 w-4 shrink-0" /><span>{error}</span></div>}
         {ready && (
-          <button onClick={processFile} disabled={loading} data-testid="extract" className="w-full btn-primary py-3.5 rounded-full text-xs font-bold flex items-center justify-center gap-2">
+          <button onClick={() => processFile()} disabled={loading} data-testid="extract" className="w-full btn-primary py-3.5 rounded-full text-xs font-bold flex items-center justify-center gap-2">
             {loading ? <><span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />{stage || "Working"}</> : <><CheckCircle2 className="h-4 w-4" />Sort my transactions</>}
           </button>
         )}
