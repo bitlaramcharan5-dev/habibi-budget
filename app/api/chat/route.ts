@@ -1,87 +1,124 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Groq } from "groq-sdk";
-import { AGENTS } from "@/lib/agents";
+import { AGENTS, STYLE_RULES, pickAgent } from "@/lib/agents";
+import { Profile, Tx, Bill, factsBlock, canAfford, extractAmount, rentFacts, monthFacts, personaInfo, aed, normalizeCategory } from "@/lib/finance";
+
+export const maxDuration = 60;
 
 function getGroq(): Groq {
-  return new Groq({ apiKey: process.env.GROQ_API_KEY });
+  return new Groq({ apiKey: process.env.GROQ_API_KEY, timeout: 40000 } as any);
 }
 
-// Groq decommissioned the llama3-* IDs from the original blueprint.
-// Verified live on this key 2026-11-28: openai/gpt-oss-120b and qwen/qwen3.8-27b.
 const PRIMARY_MODEL = process.env.GROQ_CHAT_MODEL || "openai/gpt-oss-120b";
 const FALLBACK_MODEL = process.env.GROQ_CHAT_MODEL_FALLBACK || "qwen/qwen3.8-27b";
 
+const SLANG_WORDS = /\b(yalla|khalas|wallah|mashallah|inshallah|habibi|habibti|ya habibi|akhi|yaani)\b[,.!]?/gi;
+
+// Strip leaked reasoning, extra greetings, repeated slang and run-on length.
+function cleanReply(raw: string, first: boolean, allowed: string | null): string {
+  let t = String(raw || "");
+  t = t.replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/<\/?think>/gi, "");
+  t = t.split("\n").filter(l => !/^\s*(wait|hmm|actually|let me (re)?check|correction|oops|scratch that)\b[,:.\s]/i.test(l)).join("\n");
+  t = t.replace(/\b(wait|correction)[,:]\s.*?(?=[.!?]\s|$)/gi, "");
+  t = t.replace(SLANG_WORDS, "").replace(/\s{2,}/g, " ").replace(/\s+([,.!?])/g, "$1").replace(/^[,.\s]+/, "");
+  if (!first) t = t.replace(/^(hey|hi|hello|hiya|ahlan|welcome)[^.!?\n]{0,30}[.!?,]\s*/i, "");
+  t = t.replace(/\b(may allah[^.!?]*[.!?]?|barakah[^.!?]*[.!?]?)/gi, "");
+  t = t.replace(/\*\*/g, "").replace(/^#+\s*/gm, "").trim();
+  const sentences = t.match(/[^.!?\n]+[.!?]+(\s|$)|[^.!?\n]+$/g) || [t];
+  const lines = t.split("\n").filter(l => l.trim());
+  if (lines.length <= 4 && sentences.length > 3 && !/^\s*[-•\d]/m.test(t)) t = sentences.slice(0, 3).join("").trim();
+  return t.trim();
+}
+
+function flavor(verdict: string, slang: string | null): string {
+  const s = slang ? `, ${slang}` : "";
+  if (verdict === "yes") return `Go for it${s}.`;
+  if (verdict === "tight") return `Doable, just keep an eye on the rest of the month${s}.`;
+  return `Better to wait on this one${s}.`;
+}
+
+function chipsFor(intent: string, facts: { hasRent: boolean; hasData: boolean }): string[] {
+  const base = ["Can I afford 500 AED?", "Where did my money go?"];
+  if (intent === "afford") return ["Can I afford 1,000 AED?", "Where did my money go?", "Help me save more"];
+  if (intent === "rent") return ["Can I afford 500 AED?", "Where did my money go?", "Help me save more"];
+  if (intent === "spend") return ["Roast my spending", "Help me save more", "Can I afford 500 AED?"];
+  const extra = facts.hasRent ? "When is my next rent cheque?" : "Help me save more";
+  return facts.hasData ? [...base, extra] : ["How do I add a statement?", ...base];
+}
+
 export async function POST(req: NextRequest) {
   try {
-    const { message, history, activeAgent, userProfile, transactions } = await req.json();
+    const body = await req.json();
+    const message: string = String(body.message || "").slice(0, 1000);
+    const history: { role: string; content: string }[] = Array.isArray(body.history) ? body.history.slice(-10) : [];
+    const profile: Profile = body.userProfile || ({} as Profile);
+    const bills: Bill[] = Array.isArray(body.bills) ? body.bills : [];
+    const txs: Tx[] = (Array.isArray(body.transactions) ? body.transactions : []).slice(0, 300).map((t: any) => ({
+      merchant: String(t?.merchant || "?"), amount: Number(t?.amount) || 0, date: String(t?.date || "").slice(0, 10),
+      category: normalizeCategory(String(t?.merchant || ""), String(t?.category || ""), body.learned)
+    }));
+    if (!message.trim()) return NextResponse.json({ error: "Say something first." }, { status: 400 });
 
-    if (!process.env.GROQ_API_KEY) {
-      return NextResponse.json({ error: "GROQ_API_KEY is not configured on the server." }, { status: 500 });
+    const first = history.length === 0;
+    const assistantCount = history.filter(h => h.role === "assistant").length;
+    const slang = assistantCount % 4 === 1 ? (profile.gender === "female" ? "sis" : "bro") : null;
+    const name = (profile.full_name || "").split(" ")[0];
+    const hello = first && name ? `Hey ${name}. ` : "";
+    const f = monthFacts(profile, txs, bills);
+    const r = rentFacts(profile);
+    const m = message.toLowerCase();
+
+    // ---- Answers the code can give exactly. The model never touches these numbers. ----
+    if (/afford|can i (buy|get|spend|splurge)|should i (buy|get|spend)|worth (it|buying)|ok to (buy|spend)|enough (money )?(for|to)/.test(m)) {
+      const amt = extractAmount(message);
+      if (!amt) return NextResponse.json({ reply: `${hello}How much is it, in AED? I will check it against what is left this month.`, agent: "ORCHESTRATOR", chips: ["Can I afford 500 AED?", "Can I afford 2,500 AED?", "Can I afford 100 AED?"] });
+      const a = canAfford(profile, txs, amt, bills);
+      const reply = `${hello}${a.headline}. ${a.detail}${a.cheque ? " " + a.cheque : ""} ${flavor(a.verdict, slang)}`;
+      return NextResponse.json({ reply, agent: pickAgent(message, body.activeAgent), chips: chipsFor("afford", { hasRent: r.hasRent, hasData: f.hasData }), verdict: a.verdict });
+    }
+    if (/rent/.test(m) && /(how much|monthly|per month|a month|cheque|due|when|next|pay)/.test(m) && !/afford/.test(m)) {
+      if (!r.hasRent) return NextResponse.json({ reply: `${hello}You have no rent saved. You can add it in Profile.`, agent: "COACH", chips: chipsFor("rent", { hasRent: false, hasData: f.hasData }) });
+      const reply = `${hello}Your rent is ${aed(r.annual)} a year, paid in ${r.cheques} cheque${r.cheques > 1 ? "s" : ""} of ${aed(r.perCheque)}. That works out to ${aed(r.monthly)} a month. Next cheque is in ${r.daysToNext} days${r.estimated ? " (estimated, set the exact date in Profile)" : ""}.`;
+      return NextResponse.json({ reply, agent: "COACH", chips: chipsFor("rent", { hasRent: true, hasData: f.hasData }) });
+    }
+    if (/where did (my )?money go|biggest (category|spend|expense)|top (category|categories|spending)|how much (did i|have i) spen[dt]|what did i spend/.test(m)) {
+      if (!f.hasData) return NextResponse.json({ reply: `${hello}I have no transactions yet. Upload a statement or paste a bank SMS in Ledger and I will break it down.`, agent: "ANALYST", chips: ["How do I add a statement?"] });
+      const top = f.categories.filter(c => !/^Rent/.test(c.category)).slice(0, 3).map(c => `${c.category} ${aed(c.total)}`).join(", ");
+      const reply = `${hello}You spent ${aed(f.spentTotal)} in ${f.month}, ${aed(f.variableSpend)} of it everyday spending. Biggest everyday categories: ${top || "none yet"}.`;
+      return NextResponse.json({ reply, agent: "ANALYST", chips: chipsFor("spend", { hasRent: r.hasRent, hasData: true }) });
     }
 
-    const selectedAgent = AGENTS[activeAgent as keyof typeof AGENTS] || AGENTS.ORCHESTRATOR;
-    let txDigest = "No transactions logged yet.";
-    if (Array.isArray(transactions) && transactions.length > 0) {
-      const lines: string[] = [];
-      let total = 0;
-      const byCat: Record<string, number> = {};
-      for (const t of transactions.slice(0, 120)) {
-        const amt = Number(t?.amount) || 0;
-        total += amt;
-        const cat = String(t?.category || "Other");
-        byCat[cat] = (byCat[cat] || 0) + amt;
-        lines.push(`${String(t?.date || "").slice(0, 10)} | ${String(t?.merchant || "?").slice(0, 40)} | ${amt.toFixed(2)} AED | ${cat}`);
-      }
-      let spend30 = 0;
-      const byCat30: Record<string, number> = {};
-      const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
-      for (const t of transactions) {
-        const amt = Number(t?.amount) || 0;
-        const dtime = Date.parse(String(t?.date || ""));
-        if (amt < 0 && !isNaN(dtime) && dtime >= cutoff) {
-          spend30 += -amt;
-          const c30 = String(t?.category || "Other");
-          byCat30[c30] = (byCat30[c30] || 0) + (-amt);
-        }
-      }
-      const topCats30 = Object.entries(byCat30).sort((a, b) => b[1] - a[1]).slice(0, 3)
-        .map(([c, a]) => `${c}: ${a.toFixed(0)} AED`).join(", ") || "none";
-      const topCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 6)
-        .map(([c, a]) => `${c}: ${a.toFixed(0)} AED`).join(", ");
-      txDigest = `The user has ${transactions.length} logged transactions (most recent ${Math.min(transactions.length, 120)} shown below), total logged spend ${total.toFixed(0)} AED. LAST 30 DAYS SPEND: ${spend30.toFixed(0)} AED (top: ${topCats30}). Top categories overall: ${topCats}.\nTransactions (date | merchant | amount | category):\n${lines.join("\n")}\nAnalyse this real spending when the user asks. Reference actual merchants, dates and amounts.`;
-    }
-    const contextStr = `User Profile: Name: ${userProfile?.full_name}, Tier: ${userProfile?.tier}, Salary: ${userProfile?.salary_aed} AED/month, Area: ${userProfile?.lifestyle_area}, Annual Rent: ${userProfile?.annual_rent ?? userProfile?.rent_amount ?? "unknown"} AED paid in ${userProfile?.cheques ?? userProfile?.rent_cheques ?? "?"} cheques, Remittance Target: ${userProfile?.remittance_target ?? "none"} AED/month.\n\n${txDigest}`;
+    // ---- Everything else: the model phrases an answer from FACTS. ----
+    if (!process.env.GROQ_API_KEY) return NextResponse.json({ error: "The AI is not set up on the server yet." }, { status: 500 });
 
+    const key = pickAgent(message, body.activeAgent);
+    const agent = AGENTS[key];
+    const info = personaInfo(profile);
+    const sys = `${agent.systemPrompt}\n\n${STYLE_RULES}\n\n${info.toneHint}\n\nCONTEXT: FIRST_MESSAGE=${first ? "yes" : "no"}; ALLOW_SLANG=${slang || "none"}.\n\nFACTS:\n${factsBlock(profile, txs, bills)}`;
     const messages: any[] = [
-      { role: "system", content: `${selectedAgent.systemPrompt}\nContext: ${contextStr}` },
-      ...(Array.isArray(history) ? history : []),
+      { role: "system", content: sys },
+      ...history.filter(h => h && (h.role === "user" || h.role === "assistant")).map(h => ({ role: h.role, content: String(h.content).slice(0, 600) })),
       { role: "user", content: message }
     ];
 
-    let completion;
-    try {
-      completion = await getGroq().chat.completions.create({
-        model: PRIMARY_MODEL,
-        messages,
-        temperature: 0.7,
-        max_tokens: 1024
-      });
-    } catch (primaryErr: any) {
-      console.warn(`Primary model ${PRIMARY_MODEL} failed (${primaryErr?.message}); retrying with ${FALLBACK_MODEL}`);
-      completion = await getGroq().chat.completions.create({
-        model: FALLBACK_MODEL,
-        messages,
-        temperature: 0.7,
-        max_tokens: 1024
-      });
+    const run = async (model: string) => {
+      const args: any = { model, messages, temperature: 0.6, max_tokens: 400 };
+      if (/gpt-oss/.test(model)) args.reasoning_effort = "low";
+      const c = await getGroq().chat.completions.create(args);
+      return c.choices[0]?.message?.content || "";
+    };
+    let out = "";
+    let lastErr: any = null;
+    for (const model of [PRIMARY_MODEL, PRIMARY_MODEL, FALLBACK_MODEL]) {
+      try { out = await run(model); if (out && cleanReply(out, first, slang).length > 1) break; } catch (e: any) { lastErr = e; await new Promise(r2 => setTimeout(r2, 600)); }
     }
-
-    const reply = completion.choices[0]?.message?.content;
+    let reply = cleanReply(out, first, slang);
     if (!reply) {
-      return NextResponse.json({ error: "The agent returned an empty reply. Try again, Habibi." }, { status: 502 });
+      console.warn("chat failed:", lastErr?.message);
+      return NextResponse.json({ error: "The AI is waking up. Try again in a few seconds." }, { status: 503 });
     }
-    return NextResponse.json({ reply });
+    return NextResponse.json({ reply, agent: key, chips: chipsFor("general", { hasRent: r.hasRent, hasData: f.hasData }) });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: error.message || "Something went wrong." }, { status: 500 });
   }
 }
