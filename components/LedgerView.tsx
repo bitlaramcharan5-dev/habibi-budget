@@ -180,6 +180,187 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
       }
       for (const r of rows) r.sort((a: any, b: any) => a.x - b.x);
       const colWord = /(debits?|withdrawals?|credits?|deposits?|balance|paid out|paid in|money out|money in)/gi;
+
+import { useEffect, useMemo, useState } from "react";
+import { Upload, Lock, ClipboardPaste, Plus, Trash2, Pencil, Search, FileText, CheckCircle2, AlertCircle } from "lucide-react";
+import { CATEGORY_DEFS, CATEGORY_EMOJI, CATEGORY_GROUP, normalizeCategory, isIncome, aed } from "@/lib/finance";
+import { Sheet, EmptyState } from "@/components/ui";
+
+type PendingFile = { name: string; ext: string; buffer: ArrayBuffer | null; text: string | null };
+export interface ImportSummary { added: number; skipped: number; spend: number; income: number; review: number }
+
+const BUILD = process.env.NEXT_PUBLIC_BUILD || "dev";
+const BUILT = process.env.NEXT_PUBLIC_BUILD_TIME || "";
+const GROUPS = Array.from(new Set(CATEGORY_DEFS.map(c => c.group)));
+
+function CategorySelect({ value, onChange, className = "" }: { value: string; onChange: (v: string) => void; className?: string }) {
+  return (
+    <select value={value} onChange={e => onChange(e.target.value)} className={className}>
+      {GROUPS.map(g => (
+        <optgroup key={g} label={g}>
+          {CATEGORY_DEFS.filter(c => c.group === g).map(c => <option key={c.name} value={c.name}>{c.emoji} {c.name}</option>)}
+        </optgroup>
+      ))}
+    </select>
+  );
+}
+
+export default function LedgerView({ onImportComplete, transactions, onAdd, onDelete, onEdit, onRecategorize, lastImport }: {
+  onImportComplete: (txs: any[]) => ImportSummary | void; transactions: any[]; onAdd: (tx: any) => void; onDelete: (index: number) => void; onEdit: (index: number, tx: any) => void;
+  onRecategorize: (index: number, category: string) => void; lastImport: ImportSummary | null;
+}) {
+  const [editIndex, setEditIndex] = useState<number | null>(null);
+  const [mMerchant, setMMerchant] = useState("");
+  const [mAmount, setMAmount] = useState("");
+  const [mKind, setMKind] = useState<"spend" | "income">("spend");
+  const [mCategory, setMCategory] = useState("");
+  const [mDate, setMDate] = useState(new Date().toISOString().slice(0, 10));
+  const [fileText, setFileText] = useState("");
+  const [fileType, setFileType] = useState("");
+  const [pdfPassword, setPdfPassword] = useState("");
+  const [isProtected, setIsProtected] = useState(false);
+  const [pending, setPending] = useState<PendingFile | null>(null);
+  const [pastedSms, setPastedSms] = useState("");
+  const [pastedStmt, setPastedStmt] = useState("");
+  const [log, setLog] = useState<string[]>([]);
+  const dbg = (m: string) => {
+    const t = new Date().toTimeString().slice(0, 8);
+    try { console.log("[habibi picker]", m); } catch {}
+    setLog(prev => [...prev.slice(-7), `${t} ${m}`]);
+  };
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+  const inApp = /FBAN|FBAV|Instagram|WhatsApp|Snapchat|Telegram|GSA\/|; wv\)|Line\/|MicroMessenger|TikTok/i.test(ua);
+  const [stale, setStale] = useState(false);
+  useEffect(() => {
+    dbg(`Page build ${BUILD}`);
+    dbg(`Browser: ${ua.replace(/^Mozilla\/5\.0 /, "").slice(0, 90)}`);
+    const onErr = (ev: ErrorEvent) => dbg(`Page error: ${ev.message}`);
+    const onRej = (ev: PromiseRejectionEvent) => dbg(`Page error: ${String((ev.reason && ev.reason.message) || ev.reason)}`);
+    window.addEventListener("error", onErr);
+    window.addEventListener("unhandledrejection", onRej);
+    // Is this the newest version? Also wakes the server.
+    fetch("/api/version?t=" + Date.now(), { cache: "no-store" }).then(r => r.json()).then(d => {
+      if (d?.build && BUILD !== "dev" && d.build !== BUILD) {
+        setStale(true);
+        dbg(`This page is old (${BUILD}), newest is ${d.build}`);
+        let tried = false;
+        try { tried = sessionStorage.getItem("habibi_reloaded") === d.build; sessionStorage.setItem("habibi_reloaded", d.build); } catch {}
+        if (!tried) hardReload();
+      } else dbg("Server reachable, page is the newest version");
+    }).catch(() => dbg("Could not reach the server yet (it may be waking up)"));
+    return () => { window.removeEventListener("error", onErr); window.removeEventListener("unhandledrejection", onRej); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const hardReload = async () => {
+    try {
+      const regs = await navigator.serviceWorker?.getRegistrations?.();
+      if (regs) for (const r of regs) await r.unregister();
+      if (typeof caches !== "undefined") for (const k of await caches.keys()) await caches.delete(k);
+    } catch {}
+    window.location.reload();
+  };
+  const copyLink = async () => { try { await navigator.clipboard.writeText(window.location.href); dbg("Link copied. Paste it into Chrome."); } catch { dbg("Could not copy. Long-press the address and copy it."); } };
+  const [loading, setLoading] = useState(false);
+  const [stage, setStage] = useState("");
+  const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<"all" | "review" | "income">("all");
+  const [showAdd, setShowAdd] = useState(false);
+  const [pickIndex, setPickIndex] = useState<number | null>(null);
+
+  const armPickerWatch = () => {
+    dbg("Tapped the file button");
+    (window as any).__habibiGotFile = false;
+    const onFocus = () => {
+      window.removeEventListener("focus", onFocus);
+      dbg("Back from the picker");
+      setTimeout(() => {
+        if (!(window as any).__habibiGotFile) dbg("No file reached the page after the picker closed");
+        if (!(window as any).__habibiGotFile) setError("No file came through from your phone's picker. If you did pick one, try the basic picker below, save the PDF to Downloads first, or open this page in Chrome instead of an in-app browser.");
+      }, 1800);
+    };
+    window.addEventListener("focus", onFocus);
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const inputEl = e.target;
+    const file = inputEl.files?.[0];
+    try { (window as any).__habibiChange = ((window as any).__habibiChange || 0) + 1; } catch {}
+    (window as any).__habibiGotFile = true;
+    dbg(`Picker returned ${inputEl.files?.length || 0} file(s)`);
+    if (file) dbg(`${file.name} | ${file.type || "no type"} | ${file.size} bytes`);
+    if (!file) { setError("The picker returned no file. Try the basic picker below."); return; }
+    setLoading(true); setStage("Opening your file"); setError(""); setFileText("");
+    let ext = (file.name.split(".").pop() || "").toLowerCase();
+    try {
+      const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+      const sig = String.fromCharCode(...Array.from(head.slice(0, 5)));
+      if (sig === "%PDF-" || file.type === "application/pdf") ext = "pdf";
+      else if (head[0] === 0x50 && head[1] === 0x4b) ext = "xlsx";
+      else if (head[0] === 0xd0 && head[1] === 0xcf) ext = "xls";
+    } catch {}
+    setFileType(ext);
+    dbg(`Reading it as: ${ext || "unknown"}`);
+    let autoRun: (() => Promise<void>) | null = null;
+    try {
+      if (ext === "pdf") {
+        const buffer = await file.arrayBuffer();
+        const pf0: PendingFile = { name: file.name, ext, buffer, text: null };
+        setPending(pf0);
+        setIsProtected(true);
+        dbg(`File read into memory: ${buffer.byteLength} bytes`);
+        autoRun = () => processFile(pf0, "pdf", "");
+      } else if (ext === "xlsx" || ext === "xls") {
+        const buffer = await file.arrayBuffer();
+        const XLSX = await import("xlsx");
+        const wb = XLSX.read(buffer, { type: "array" });
+        const csv = XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]]);
+        const pf1: PendingFile = { name: file.name, ext, buffer: null, text: csv };
+        setPending(pf1); setFileText(csv); setIsProtected(false);
+        dbg(`Spreadsheet read: ${csv.length} characters`);
+        autoRun = () => processFile(pf1, ext, csv);
+      } else if (!["csv", "txt", "tsv"].includes(ext) && !/^text\//.test(file.type || "")) {
+        setError(`This file type (${ext || file.type || "unknown"}) is not supported. Choose a PDF, CSV or Excel statement.`);
+      } else {
+        const text = await file.text();
+        const pf2: PendingFile = { name: file.name, ext, buffer: null, text };
+        setPending(pf2); setFileText(text); setIsProtected(false);
+        dbg(`Text file read: ${text.length} characters`);
+        autoRun = () => processFile(pf2, ext, text);
+      }
+    } catch (err: any) {
+      dbg(`Could not read the file: ${err?.message || err}`);
+      setError(`Could not read ${file.name}: ${err?.message || err}`);
+    } finally { setLoading(false); setStage(""); try { inputEl.value = ""; } catch {} }
+    if (autoRun) await autoRun();
+  };
+
+  const extractPdfText = async (buffer: ArrayBuffer, password: string): Promise<string> => {
+    // Older iPhone and Android browsers lack these; pdf.js needs them.
+    const P: any = Promise;
+    if (typeof P.withResolvers !== "function") P.withResolvers = function () { let resolve: any, reject: any; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
+    const A: any = Array.prototype;
+    if (typeof A.at !== "function") A.at = function (n: number) { const i = n < 0 ? this.length + n : n; return this[i]; };
+    dbg("Loading the PDF reader");
+    const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    dbg("PDF reader loaded");
+    pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+    const doc = await pdfjs.getDocument({ data: buffer, password: password || undefined }).promise;
+    let out = "";
+    let cols: { name: string; cx: number }[] = [];
+    let prevBal: number | null = null;
+    for (let p = 1; p <= Math.min(doc.numPages, 30); p++) {
+      const page = await doc.getPage(p);
+      const content = await page.getTextContent();
+      const its: any[] = (content.items as any[]).filter((it: any) => "str" in it && String(it.str).trim() !== "").map((it: any) => ({ s: String(it.str).trim(), x: it.transform[4], y: it.transform[5], w: it.width || 0 }));
+      its.sort((a, b) => (Math.abs(a.y - b.y) > 3 ? b.y - a.y : a.x - b.x));
+      const rows: any[][] = [];
+      for (const it of its) {
+        const last = rows[rows.length - 1];
+        if (last && Math.abs(last[0].y - it.y) <= 3) last.push(it); else rows.push([it]);
+      }
+      for (const r of rows) r.sort((a: any, b: any) => a.x - b.x);
+      const colWord = /(debits?|withdrawals?|credits?|deposits?|balance|paid out|paid in|money out|money in)/gi;
       const headCols = (r: any[]) => {
         const found: { name: string; cx: number }[] = [];
         for (const it of r) {
@@ -348,10 +529,6 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
           <textarea id="stmt-text" value={pastedStmt} onChange={e => setPastedStmt(e.target.value)} rows={4} data-testid="stmt-text-input"
             placeholder={"Open the statement, select all, copy, paste here.\n01 Nov  TALABAT DUBAI  85.00  1,915.00"} className="w-full input-soft rounded-2xl px-4 py-3 text-xs" />
         </div>
-        <div className="rounded-xl bg-[#F3EEE2] px-3 py-2 text-[10px] font-mono text-brand-muted" data-testid="picker-log">
-          <p className="font-bold font-sans">What your phone sent (screenshot this if a file will not load):</p>
-          {log.length ? log.map((l, k) => <p key={k}>{l}</p>) : <p>Nothing yet. Tap the file button above.</p>}
-        </div>
         {isProtected && (
           <div className="rounded-2xl bg-brand-peach p-3 space-y-2">
             <div className="flex items-center gap-1.5 text-[11px] font-bold"><Lock className="h-3.5 w-3.5" />PDF password (optional)</div>
@@ -449,6 +626,5 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
     </div>
   );
 }
-
 
 
