@@ -217,6 +217,7 @@ export async function POST(req: NextRequest) {
     } else if (GROCERY_ZERO.test(reply)) {
       reply = "Most groceries in the UAE carry 5% VAT. A few items are zero-rated or exempt, so check the receipt.";
     }
+    if (/loan|interest|apr\b|mortgage|emi\b/.test(m) && /\d+(\.\d+)?\s*%/.test(reply)) reply = "Loan rates vary by bank and by your profile, so I cannot quote one. Compare the APR, not just the flat rate, and add the fees from each bank's current terms. A common rule of thumb is to keep all loan payments under about one third of income. Education, not financial advice.";
     if (/lost my job|laid off|got fired|stress|anxious|worried|broke\b|can'?t pay|cannot pay|struggl|overwhelm/.test(m) && reply && !/^(i'?m sorry|sorry|that sounds|that is|that\u2019s|i hear)/i.test(reply)) reply = "That sounds stressful, and it is okay to feel that way. " + reply;
     reply = reply.replace(/\bSettings\b/g, "Profile");
     reply = reply.replace(/\b(20\d\d)-(0[1-9]|1[0-2])(?:-\d{2})?\b/g, (_x, y, mo) => monthLabel(`${y}-${mo}`));
