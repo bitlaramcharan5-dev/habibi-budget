@@ -21,8 +21,8 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
   const [forced, setForced] = useState<"AUTO" | AgentKey>("AUTO");
   const [roast, setRoast] = useState(false);
   const [showAgentsTour, setShowAgentsTour] = useState(false);
-  useEffect(() => { try { if (!localStorage.getItem("habibi_agents_tour_seen")) setShowAgentsTour(true); } catch (e) {} }, []);
-  const closeAgentsTour = () => { try { localStorage.setItem("habibi_agents_tour_seen", "1"); } catch (e) {} setShowAgentsTour(false); };
+  useEffect(() => { try { if (!localStorage.getItem("habibi_agents_tour_seen_v2")) setShowAgentsTour(true); } catch (e) {} }, []);
+  const closeAgentsTour = () => { try { localStorage.setItem("habibi_agents_tour_seen_v2", "1"); } catch (e) {} setShowAgentsTour(false); };
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
@@ -146,7 +146,7 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
       </div>
 
       {!roast && (
-        <div className="flex overflow-x-auto px-3 py-2.5 gap-2 no-scrollbar">
+        <div className="flex flex-wrap px-3 py-2.5 gap-2">
           {(["AUTO", "COACH", "ANALYST", "SCOUT", "SHEIKH", "ACCOUNTANT"] as const).map(k => (
             <button key={k} onClick={() => setForced(k)} className={`chip flex items-center gap-1.5 px-3.5 py-2 text-[11px] font-semibold whitespace-nowrap ${forced === k ? "chip-active" : ""}`}>
               {k === "AUTO" ? <Sparkles className="h-3.5 w-3.5" /> : (() => { const I = AGENT_ICON[k]; return <I className="h-3.5 w-3.5" />; })()}
