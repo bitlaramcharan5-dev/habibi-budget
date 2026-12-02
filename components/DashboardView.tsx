@@ -1,12 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, Upload, Bell, Sparkles, CalendarClock, Target, TrendingDown, Wallet, ShieldCheck, AlertTriangle, ChevronRight, Check } from "lucide-react";
+import { Plus, Upload, Bell, Sparkles, CalendarClock, Target, TrendingDown, Wallet, ShieldCheck, AlertTriangle, ChevronRight, Check, Sun, Moon} from "lucide-react";
 import { Profile, Tx, Bill, monthFacts, rentFacts, canAfford, extractAmount, nudges, upcoming, personaInfo, aed, fmt, CATEGORY_EMOJI, CATEGORY_COLOR, isIncome, spendOf, habibiScore } from "@/lib/finance";
 import { Goal } from "@/lib/extras";
 import { CountUp, Progress, EmptyState } from "@/components/ui";
 
-export default function DashboardView({ profile, transactions, bills, goals, unread, onBell, onGoLedger, onGoGoals, onOpenTour, showTourCard, onDismissTour }: {
+export default function DashboardView({ profile, transactions, bills, goals, unread, onBell, onGoLedger, onGoGoals, onOpenTour, showTourCard, onDismissTour, dark = true, onToggleTheme = () => {} }: {
+  dark?: boolean; onToggleTheme?: () => void;
   profile: Profile; transactions: Tx[]; bills: Bill[]; goals: Goal[]; unread: number; onBell: () => void; onGoLedger: () => void; onGoGoals: () => void; onOpenTour: () => void; showTourCard: boolean; onDismissTour: () => void;
 }) {
   const f = useMemo(() => monthFacts(profile, transactions, bills), [profile, transactions, bills]);
@@ -35,10 +36,15 @@ export default function DashboardView({ profile, transactions, bills, goals, unr
           <h1 className="font-display text-[28px] font-extrabold tracking-tight mt-1">Hey, {firstName}</h1>
           <p className="text-xs text-brand-muted mt-1 max-w-[230px]">{info.tagline}</p>
         </div>
-        <button onClick={onBell} className="relative w-11 h-11 rounded-full btn-ghost flex items-center justify-center mt-1" aria-label="Notifications">
-          <Bell className="h-5 w-5" />
-          {unread > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-brand-coral text-white text-[10px] font-bold flex items-center justify-center scale-in">{unread}</span>}
-        </button>
+        <div className="flex items-center gap-2 mt-1">
+          <button onClick={onToggleTheme} aria-pressed={dark} aria-label="Toggle dark mode" className="w-11 h-11 rounded-full btn-ghost flex items-center justify-center">
+            {dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+          </button>
+          <button onClick={onBell} className="relative w-11 h-11 rounded-full btn-ghost flex items-center justify-center" aria-label="Notifications">
+            <Bell className="h-5 w-5" />
+            {unread > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-brand-coral text-white text-[10px] font-bold flex items-center justify-center scale-in">{unread}</span>}
+          </button>
+        </div>
       </div>
 
       {showTourCard && (
@@ -58,9 +64,13 @@ export default function DashboardView({ profile, transactions, bills, goals, unr
         </div>
         <h2 className="font-display text-[44px] leading-none font-extrabold tracking-tight"><span className="text-xl font-bold text-white/70 mr-1.5">AED</span><CountUp value={Math.round(f.safeLeft)} /></h2>
         <p className="text-[11px] text-white/70">After rent ({aed(f.rentMonthly)}/month){f.remittance ? " and money sent home" : ""}. {f.safeLeft > 0 ? `About ${aed(f.dailySafe)} a day.` : "You are over for this month."}</p>
+        <div className="pt-1">
+          <Progress pct={Math.min(100, (f.spentTotal / Math.max(1, f.statedIncome)) * 100)} over={f.spentTotal > f.statedIncome} />
+          <div className="flex justify-between text-[10px] text-white/55 mt-1.5"><span>{Math.round((f.spentTotal / Math.max(1, f.statedIncome)) * 100)}% of {info.incomeLabel.toLowerCase()} spent</span><span>{f.month}</span></div>
+        </div>
         <div className="grid grid-cols-3 gap-2 pt-3 mt-1 border-t border-white/15 text-xs">
-          <div><p className="text-white/55">{info.incomeLabel.split(" ").pop()}</p><p className="font-bold text-[#B6F0CF]">{aed(f.statedIncome)}</p></div>
-          <div><p className="text-white/55">Spent</p><p className="font-bold text-[#FFD1C4]">{aed(f.spentTotal)}</p></div>
+          <div><p className="text-white/55">{info.incomeLabel.split(" ").pop()}</p><p className="font-bold text-[#30D158]">{aed(f.statedIncome)}</p></div>
+          <div><p className="text-white/55">Spent</p><p className="font-bold text-[#FF6B60]">{aed(f.spentTotal)}</p></div>
           <div className="text-right"><p className="text-white/55">Net flow</p><p className="font-bold">{netFlow < 0 ? "-" : ""}{aed(Math.abs(netFlow))}</p></div>
         </div>
       </div>
@@ -78,7 +88,7 @@ export default function DashboardView({ profile, transactions, bills, goals, unr
           <button onClick={check} disabled={!extractAmount(q)} className="btn-primary rounded-full px-5 text-xs font-bold">Check</button>
         </div>
         {res && (
-          <div className={`scale-in rounded-2xl p-3.5 text-xs leading-relaxed ${res.verdict === "yes" ? "bg-brand-foam" : res.verdict === "tight" ? "bg-brand-peach" : "bg-[#FFE3DD]"}`}>
+          <div className={`scale-in rounded-2xl p-3.5 text-xs leading-relaxed ${res.verdict === "yes" ? "bg-[rgba(48,209,88,0.14)]" : res.verdict === "tight" ? "bg-[rgba(255,159,10,0.16)]" : "bg-[rgba(255,69,58,0.14)]"}`}>
             <p className="font-bold text-sm flex items-center gap-1.5">{res.verdict === "yes" ? <Check className="h-4 w-4 text-brand-mid" /> : <AlertTriangle className="h-4 w-4 text-brand-coral" />}{res.headline}</p>
             <p className="mt-1 text-brand-ink/80">{res.detail}{res.cheque ? " " + res.cheque : ""}</p>
           </div>
@@ -90,9 +100,9 @@ export default function DashboardView({ profile, transactions, bills, goals, unr
         <div className="space-y-2 fade-up fade-up-3">
           <p className="eyebrow">For you</p>
           {tips.map((n, i) => (
-            <div key={i} className={`card p-3.5 flex items-start gap-3 ${n.tone === "warn" ? "!border-[#FFD3C6]" : ""}`}>
-              <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${n.tone === "warn" ? "bg-[#FFE3DD]" : n.tone === "good" ? "bg-brand-foam" : "bg-brand-lilac"}`}>
-                {n.tone === "warn" ? <AlertTriangle className="h-4 w-4 text-brand-coral" /> : n.tone === "good" ? <ShieldCheck className="h-4 w-4 text-brand-mid" /> : <Sparkles className="h-4 w-4 text-[#7B61FF]" />}
+            <div key={i} className={`card p-3.5 flex items-start gap-3 ${n.tone === "warn" ? "!border-[rgba(255,69,58,0.4)]" : ""}`}>
+              <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${n.tone === "warn" ? "bg-[rgba(255,69,58,0.14)]" : n.tone === "good" ? "bg-[rgba(48,209,88,0.14)]" : "bg-brand-lilac"}`}>
+                {n.tone === "warn" ? <AlertTriangle className="h-4 w-4 text-brand-coral" /> : n.tone === "good" ? <ShieldCheck className="h-4 w-4 text-[#30D158]" /> : <Sparkles className="h-4 w-4 text-[#BF5AF2]" />}
               </div>
               <p className="text-xs leading-snug pt-1.5">{n.text}</p>
             </div>
@@ -123,7 +133,7 @@ export default function DashboardView({ profile, transactions, bills, goals, unr
             {f.categories.slice(0, 7).map(c => (
               <div key={c.category} className="space-y-1.5">
                 <div className="flex justify-between items-center text-xs">
-                  <span className="font-semibold flex items-center gap-1.5"><span>{CATEGORY_EMOJI[c.category] || "📦"}</span>{c.category}</span>
+                  <span className="font-semibold flex items-center gap-2"><span className="w-7 h-7 rounded-lg flex items-center justify-center text-sm" style={{ background: CATEGORY_COLOR[c.category] || "#2C2C2E" }}>{CATEGORY_EMOJI[c.category] || "📦"}</span>{c.category}</span>
                   <span className="font-bold">{aed(c.total)}{c.planned ? <span className={`ml-1.5 font-semibold ${c.over! >= 0.2 ? "text-brand-coral" : "text-brand-muted"}`}>/ {fmt(c.planned)} plan</span> : null}</span>
                 </div>
                 <Progress pct={(c.total / maxCat) * 100} color={CATEGORY_COLOR[c.category]} over={c.over !== undefined && c.over >= 0.2} />
@@ -178,3 +188,4 @@ export default function DashboardView({ profile, transactions, bills, goals, unr
     </div>
   );
 }
+

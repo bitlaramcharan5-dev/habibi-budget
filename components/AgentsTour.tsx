@@ -12,7 +12,7 @@ export default function AgentsTour({ onClose, onAsk }: { onClose: () => void; on
   const last = i === total - 1;
 
   return (
-    <div className="fixed inset-0 z-[60] bg-[#0C3B2E]/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-4" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-[60] bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-4" role="dialog" aria-modal="true">
       <div className="card w-full max-w-md p-6 fade-up">
         <div className="flex items-center justify-between mb-4">
           <p className="eyebrow">Meet your helpers {i + 1} of {total}</p>
@@ -32,7 +32,7 @@ export default function AgentsTour({ onClose, onAsk }: { onClose: () => void; on
         </button>
         <div className="flex justify-center space-x-1.5 my-4">
           {AGENT_GUIDE.map((_, k) => (
-            <span key={k} className={`h-1.5 rounded-full transition-all ${k === i ? "w-6 bg-[#0C3B2E]" : "w-1.5 bg-[#CFE3D6]"}`} />
+            <span key={k} className={`h-1.5 rounded-full transition-all ${k === i ? "w-6 bg-brand-bright" : "w-1.5 bg-[var(--track)]"}`} />
           ))}
         </div>
         <div className="flex space-x-3">
@@ -47,3 +47,4 @@ export default function AgentsTour({ onClose, onAsk }: { onClose: () => void; on
     </div>
   );
 }
+

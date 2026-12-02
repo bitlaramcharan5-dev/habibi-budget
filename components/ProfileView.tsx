@@ -26,7 +26,8 @@ export const TOUR_STEPS: { title: string; body: string }[] = [
   { title: "Profile: reminders", body: "Choose which reminders you want: rent cheques, bills, subscriptions, goals and nudges." }
 ];
 
-function Row({ icon: Icon, label, value }: { icon: any; label: string; value: string }) {
+function Row({ icon: Icon, label, value }: {
+  icon: any; label: string; value: string }) {
   return (
     <div className="flex items-center justify-between py-3 border-b border-brand-line/70 last:border-0 gap-3">
       <div className="flex items-center gap-2 text-brand-muted text-xs shrink-0"><Icon className="h-4 w-4" /><span>{label}</span></div>
@@ -39,13 +40,13 @@ function Toggle({ on, onChange, label, sub }: { on: boolean; onChange: (v: boole
   return (
     <button onClick={() => onChange(!on)} role="switch" aria-checked={on} className="w-full flex items-center justify-between py-3 text-left gap-3">
       <span><span className="block text-[13px] font-bold">{label}</span><span className="block text-[11px] text-brand-muted">{sub}</span></span>
-      <span className={`w-11 h-6 rounded-full relative transition-colors shrink-0 ${on ? "bg-brand-mid" : "bg-[#E8D9BF]"}`}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${on ? "left-[22px]" : "left-0.5"}`} /></span>
+      <span className={`w-11 h-6 rounded-full relative transition-colors shrink-0 ${on ? "bg-brand-mid" : "bg-[var(--track)]"}`}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${on ? "left-[22px]" : "left-0.5"}`} /></span>
     </button>
   );
 }
 
-export default function ProfileView({ profile, email, demoMode, onSignOut, onOpenTour, onUpdate }: {
-  profile: any; email: string | null; demoMode: boolean; onSignOut: () => void; onOpenTour: () => void; onUpdate: (patch: any) => void;
+export default function ProfileView({ profile, email, demoMode, onSignOut, onOpenTour, onUpdate, dark = true, onToggleTheme = () => {} }: {
+  profile: any; email: string | null; demoMode: boolean; onSignOut: () => void; onOpenTour: () => void; onUpdate: (patch: any) => void; dark?: boolean; onToggleTheme?: () => void;
 }) {
   const [edit, setEdit] = useState(false);
   const [prefs, setPrefs] = useState<NotifPrefs>(extras.prefs());
@@ -70,7 +71,7 @@ export default function ProfileView({ profile, email, demoMode, onSignOut, onOpe
       <div className="pt-1"><p className="eyebrow">You</p><h1 className="font-display text-[28px] font-extrabold tracking-tight mt-1">Profile</h1></div>
 
       <div className="hero-card p-5 flex items-center gap-4 fade-up">
-        <div className="h-14 w-14 rounded-full bg-brand-sun text-[#5A3A00] flex items-center justify-center font-display text-2xl font-extrabold">{name.trim().charAt(0).toUpperCase()}</div>
+        <div className="h-14 w-14 rounded-full bg-brand-bright text-white flex items-center justify-center font-display text-2xl font-extrabold">{name.trim().charAt(0).toUpperCase()}</div>
         <div className="min-w-0">
           <p className="font-display text-lg font-extrabold truncate">{name}</p>
           <p className="text-xs text-white/70 truncate">{demoMode ? "Demo mode, data stays on this device" : email || "Signed in"}</p>
@@ -93,6 +94,7 @@ export default function ProfileView({ profile, email, demoMode, onSignOut, onOpe
         <div className="flex items-center gap-2 mb-1"><Bell className="h-4 w-4 text-brand-mid" /><p className="text-sm font-bold">Reminders</p></div>
         <p className="text-[11px] text-brand-muted mb-1">Pick what you want to hear about.</p>
         <div className="divide-y divide-brand-line">
+          <Toggle on={!dark} onChange={() => onToggleTheme()} label="Light mode" sub="Switch between light and dark anytime" />
           <Toggle on={prefs.rent} onChange={v => setPref("rent", v)} label="Rent cheques" sub="7, 3 and 1 days before, and on the day" />
           <Toggle on={prefs.bills} onChange={v => setPref("bills", v)} label="Bills" sub="3 days before a bill is due" />
           <Toggle on={prefs.subscriptions} onChange={v => setPref("subscriptions", v)} label="Subscriptions" sub="Before a subscription renews" />
@@ -110,7 +112,7 @@ export default function ProfileView({ profile, email, demoMode, onSignOut, onOpe
 
       <button onClick={onOpenTour} className="btn-ghost w-full rounded-2xl py-3.5 flex items-center justify-center gap-2 font-bold text-sm"><PlayCircle className="h-5 w-5" />Take the 1 minute tour</button>
 
-      <button onClick={onSignOut} className="w-full rounded-2xl py-3.5 border border-[#FFD3C6] text-[#C2452B] bg-white flex items-center justify-center gap-2 font-bold text-sm hover:bg-[#FFF0EB]">
+      <button onClick={onSignOut} className="w-full rounded-2xl py-3.5 border border-transparent text-[#FF453A] bg-[rgba(255,69,58,0.12)] flex items-center justify-center gap-2 font-bold text-sm hover:bg-[rgba(255,69,58,0.2)]">
         <LogOut className="h-4 w-4" /><span>{demoMode ? "Exit demo and clear data" : "Sign out"}</span>
       </button>
       <p className="text-center text-[10px] text-brand-muted pb-4">Habibi Budget · AI guidance, not financial advice</p>
@@ -137,3 +139,4 @@ export default function ProfileView({ profile, email, demoMode, onSignOut, onOpe
     </div>
   );
 }
+

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Upload, Lock, ClipboardPaste, Plus, Trash2, Pencil, Search, FileText, CheckCircle2, AlertCircle } from "lucide-react";
-import { CATEGORY_DEFS, CATEGORY_EMOJI, CATEGORY_GROUP, normalizeCategory, isIncome, aed } from "@/lib/finance";
+import { CATEGORY_DEFS, CATEGORY_EMOJI, CATEGORY_COLOR, CATEGORY_GROUP, normalizeCategory, isIncome, aed } from "@/lib/finance";
 import { Sheet, EmptyState } from "@/components/ui";
 
 type PendingFile = { name: string; ext: string; buffer: ArrayBuffer | null; text: string | null };
@@ -179,7 +179,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
       {/* Import */}
       <div className="card p-4 space-y-3">
         <div className="flex items-center gap-2 text-sm font-bold"><FileText className="h-4 w-4 text-brand-mid" />Import a statement</div>
-        <div className="relative rounded-2xl border-2 border-dashed border-[#DCCBAA] bg-brand-mist p-6 text-center hover:bg-brand-foam/60 transition cursor-pointer">
+        <div className="relative rounded-2xl border-2 border-dashed border-[#D1D1D6] bg-brand-mist p-6 text-center hover:bg-brand-foam/60 transition cursor-pointer">
           <input type="file" accept=".pdf,application/pdf,.csv,text/csv,.xlsx,.xls,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.txt,text/plain" onChange={handleFileChange} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Choose statement file" data-testid="file-input" />
           <div className="mx-auto w-11 h-11 rounded-2xl bg-brand-foam flex items-center justify-center mb-2"><Upload className="h-5 w-5 text-brand-mid" /></div>
           <p className="text-xs font-semibold">{pending ? pending.name : "Choose a PDF, CSV or Excel file"}</p>
@@ -194,7 +194,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
         <div className="flex items-center gap-2 text-sm font-bold pt-1"><ClipboardPaste className="h-4 w-4 text-brand-mid" />Or paste bank SMS alerts</div>
         <textarea value={pastedSms} onChange={e => setPastedSms(e.target.value)} rows={3} data-testid="sms-input"
           placeholder={"AED 45.00 spent at CARIBOU COFFEE on 12-11-2026\nAED 320.00 spent at TALABAT on 13-11-2026"} className="w-full input-soft rounded-2xl px-4 py-3 text-xs" />
-        {error && <div className="flex gap-2 bg-[#FFE3DD] rounded-2xl p-3 text-[11px] text-[#9B2C1C]"><AlertCircle className="h-4 w-4 shrink-0" /><span>{error}</span></div>}
+        {error && <div className="flex gap-2 bg-[rgba(255,69,58,0.14)] rounded-2xl p-3 text-[11px] text-[#FF6B60]"><AlertCircle className="h-4 w-4 shrink-0" /><span>{error}</span></div>}
         {ready && (
           <button onClick={processFile} disabled={loading} data-testid="extract" className="w-full btn-primary py-3.5 rounded-full text-xs font-bold flex items-center justify-center gap-2">
             {loading ? <><span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />{stage || "Working"}</> : <><CheckCircle2 className="h-4 w-4" />Sort my transactions</>}
@@ -222,13 +222,13 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
               const inc = isIncome(t);
               return (
                 <div key={i} className="flex items-center gap-3 px-3.5 py-3">
-                  <button onClick={() => setPickIndex(i)} className="w-10 h-10 rounded-2xl bg-brand-foam flex items-center justify-center text-lg shrink-0" aria-label="Change category">{CATEGORY_EMOJI[t.category] || "📦"}</button>
+                  <button onClick={() => setPickIndex(i)} className="w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0" style={{ background: CATEGORY_COLOR[t.category] || "#2C2C2E" }} aria-label="Change category">{CATEGORY_EMOJI[t.category] || "📦"}</button>
                   <div className="min-w-0 flex-1">
                     <p className="text-[13px] font-bold truncate">{t.merchant}</p>
                     <button onClick={() => setPickIndex(i)} className={`text-[11px] ${t.category === "Uncategorized" ? "text-brand-coral font-semibold" : "text-brand-muted"}`}>{t.date} · {t.category}</button>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className={`text-[13px] font-extrabold ${inc ? "text-brand-mid" : ""}`}>{inc ? "+" : "-"}{aed(Math.abs(Number(t.amount)))}</p>
+                    <p className={`text-[13px] font-extrabold ${inc ? "text-[#30D158]" : ""}`}>{inc ? "+" : "-"}{aed(Math.abs(Number(t.amount)))}</p>
                     <div className="flex justify-end gap-2.5 mt-0.5">
                       <button onClick={() => startEdit(i)} className="text-brand-muted hover:text-brand-mid" aria-label="Edit"><Pencil className="h-3.5 w-3.5" /></button>
                       <button onClick={() => onDelete(i)} className="text-brand-muted hover:text-brand-coral" aria-label="Delete"><Trash2 className="h-3.5 w-3.5" /></button>
@@ -282,3 +282,4 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
     </div>
   );
 }
+

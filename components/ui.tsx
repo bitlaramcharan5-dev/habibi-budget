@@ -24,9 +24,9 @@ export function CountUp({ value, prefix = "", duration = 700 }: { value: number;
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="absolute inset-0 bg-[#0A2E26]/45 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="relative sheet w-full max-w-md bg-[#FFFCF6] rounded-t-[32px] max-h-[86vh] overflow-y-auto p-5 pb-8 shadow-lift">
-        <div className="w-10 h-1.5 rounded-full bg-[#E8D9BF] mx-auto mb-4" />
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="relative sheet w-full max-w-md bg-white text-[#111111] rounded-t-[24px] max-h-[86vh] overflow-y-auto p-5 pb-8 shadow-lift">
+        <div className="w-10 h-1.5 rounded-full bg-[#D1D1D6] mx-auto mb-4" />
         <div className="flex items-center justify-between mb-3">
           <h2 className="font-display text-xl font-extrabold">{title}</h2>
           <button onClick={onClose} className="w-8 h-8 rounded-full btn-ghost flex items-center justify-center" aria-label="Close"><X className="h-4 w-4" /></button>
@@ -37,11 +37,11 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   );
 }
 
-export function Progress({ pct, color = "#1B9E62", over = false }: { pct: number; color?: string; over?: boolean }) {
+export function Progress({ pct, color = "var(--accent)", over = false }: { pct: number; color?: string; over?: boolean }) {
   const w = Math.max(2, Math.min(100, pct));
   return (
-    <div className="h-2 rounded-full bg-[#F3EAD9] overflow-hidden">
-      <div className="h-2 rounded-full bar-grow" style={{ width: `${w}%`, background: over ? "#FF7A59" : color }} />
+    <div className="h-2 rounded-full bg-[var(--track)] overflow-hidden">
+      <div className="h-2 rounded-full bar-grow" style={{ width: `${w}%`, background: over ? "#FF453A" : color }} />
     </div>
   );
 }
@@ -56,3 +56,4 @@ export function EmptyState({ emoji, title, body, action }: { emoji: string; titl
     </div>
   );
 }
+

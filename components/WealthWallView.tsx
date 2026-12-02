@@ -79,8 +79,9 @@ export default function WealthWallView({ goals, bills, onGoals, onBills }: { goa
       </div>
 
       {goldAed && (
-        <div className="card-tint p-4 flex items-center gap-3"><div className="w-10 h-10 rounded-2xl bg-white flex items-center justify-center"><Coins className="h-5 w-5 text-brand-gold" /></div><div><p className="text-[10px] font-bold uppercase tracking-wider text-brand-muted">Gold, 24K per gram</p><p className="font-display font-extrabold">{aed(goldAed)}</p></div><p className="ml-auto text-[10px] text-brand-muted max-w-[110px] text-right">Live price for reference only. Not advice.</p></div>
+        <div className="card-tint p-4 flex items-center gap-3"><div className="w-10 h-10 rounded-2xl bg-brand-foam flex items-center justify-center"><Coins className="h-5 w-5 text-brand-gold" /></div><div><p className="text-[10px] font-bold uppercase tracking-wider text-brand-muted">Gold, 24K per gram</p><p className="font-display font-extrabold">{aed(goldAed)}</p></div><p className="ml-auto text-[10px] text-brand-muted max-w-[110px] text-right">Live price for reference only. Not advice.</p></div>
       )}
     </div>
   );
 }
+

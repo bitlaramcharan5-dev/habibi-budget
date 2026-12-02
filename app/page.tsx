@@ -16,7 +16,7 @@ import WealthWallView from "@/components/WealthWallView";
 import ProfileView from "@/components/ProfileView";
 import TourModal from "@/components/TourModal";
 import { Sheet } from "@/components/ui";
-import { Home, MessageCircle, Receipt, Target, UserRound, Bell } from "lucide-react";
+import { Home, MessageCircle, Receipt, Target, UserRound, Bell, Sun, Moon} from "lucide-react";
 
 type ActiveTab = "home" | "chat" | "ledger" | "goals" | "profile";
 const LEGACY_COLS = ["id", "full_name", "salary_aed", "tier", "rent_amount", "rent_cheques", "remittance_target", "lifestyle_area", "habibi_score", "payday_day", "loan_emi"];
@@ -38,6 +38,21 @@ export default function Home_() {
   const [profile, setProfile] = useState<any>(null);
   const [transactions, setTransactions] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<ActiveTab>("home");
+  const [dark, setDark] = useState(true);
+  useEffect(() => {
+    const saved = typeof window !== "undefined" ? localStorage.getItem("habibi_theme") : null;
+    const isDark = saved ? saved === "dark" : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    setDark(isDark);
+    document.documentElement.classList.toggle("dark", isDark);
+  }, []);
+  const toggleTheme = () => {
+    setDark(d => {
+      const next = !d;
+      document.documentElement.classList.toggle("dark", next);
+      try { localStorage.setItem("habibi_theme", next ? "dark" : "light"); } catch {}
+      return next;
+    });
+  };
   const [bills, setBills] = useState<Bill[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [learned, setLearned] = useState<Learned>({});
@@ -187,22 +202,46 @@ export default function Home_() {
   ];
 
   return (
-    <div className="flex flex-col min-h-screen text-brand-ink max-w-md mx-auto">
-      {demoMode && <div className="bg-brand-peach text-[#7A4B1E] text-[10px] font-bold tracking-[0.12em] uppercase text-center py-1.5 px-3">Demo mode · saved on this device only</div>}
-      <div className="flex-1 overflow-y-auto pb-28" key={activeTab}>
-        {activeTab === "home" && <DashboardView profile={profile} transactions={transactions} bills={bills} goals={goals} unread={unread} onBell={openInbox} onGoLedger={() => setActiveTab("ledger")} onGoGoals={() => setActiveTab("goals")} onOpenTour={() => setShowTour(true)} showTourCard={tourCard} onDismissTour={closeTour} />}
-        {activeTab === "chat" && <ChatHubView userProfile={profile} transactions={transactions} bills={bills} learned={learned} userId={userId} demoMode={demoMode} />}
-        {activeTab === "ledger" && <LedgerView onImportComplete={handleImportComplete} transactions={transactions} onAdd={handleAdd} onDelete={handleDelete} onEdit={handleEdit} onRecategorize={handleRecategorize} lastImport={lastImport} />}
-        {activeTab === "goals" && <WealthWallView goals={goals} bills={bills} onGoals={g => { setGoals(g); extras.saveGoals(g); }} onBills={b => { setBills(b); extras.saveBills(b); }} />}
-        {activeTab === "profile" && <ProfileView profile={profile} email={email} demoMode={demoMode} onSignOut={handleSignOut} onOpenTour={() => setShowTour(true)} onUpdate={handleProfileUpdate} />}
-      </div>
-
-      <nav className="fixed left-0 right-0 max-w-md mx-auto z-50 px-4" style={{ bottom: "calc(12px + var(--safe-bottom))" }} aria-label="Main">
-        <div className="nav-pill rounded-[28px] px-2 py-2 flex justify-between">
+    <div className="min-h-screen text-brand-ink lg:pl-[248px]">
+      {/* Desktop sidebar (PC layout) */}
+      <aside className="hidden lg:flex flex-col fixed left-0 top-0 bottom-0 w-[248px] bg-[var(--card)] border-r border-brand-line p-5 z-40">
+        <div className="flex items-center gap-2.5 px-2 pb-6">
+          <div className="orb w-9 h-9 rounded-full shrink-0" />
+          <div><p className="font-display font-extrabold text-base leading-none">Habibi</p><p className="text-[10px] text-brand-muted mt-1">UAE money buddy</p></div>
+        </div>
+        <nav className="flex flex-col gap-1" aria-label="Main">
           {tabs.map(({ id, label, Icon }) => {
             const on = activeTab === id;
             return (
-              <button key={id} onClick={() => setActiveTab(id)} aria-current={on ? "page" : undefined} className={`flex-1 flex flex-col items-center gap-0.5 py-2 rounded-2xl ${on ? "bg-brand-ink text-white" : "text-[#8A9A8F]"}`}>
+              <button key={id} onClick={() => setActiveTab(id)} aria-current={on ? "page" : undefined} className={`flex items-center gap-3 px-3.5 py-3 rounded-2xl text-sm font-bold ${on ? "bg-brand-bright text-white" : "text-brand-muted hover:bg-brand-foam"}`}>
+                <Icon className="h-5 w-5" />{label}
+              </button>
+            );
+          })}
+        </nav>
+        <button onClick={toggleTheme} aria-pressed={dark} className="mt-auto mb-3 flex items-center gap-3 px-3.5 py-3 rounded-2xl text-sm font-bold text-brand-muted hover:bg-brand-foam">
+          {dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}{dark ? "Light mode" : "Dark mode"}
+        </button>
+        <p className="text-[10px] text-brand-muted px-2">English · UAE · AED</p>
+      </aside>
+
+      <div className="flex flex-col min-h-screen max-w-md mx-auto lg:max-w-3xl lg:w-full lg:px-6">
+      {demoMode && <div className="bg-[rgba(255,159,10,0.16)] text-[#FF9F0A] text-[10px] font-bold tracking-[0.12em] uppercase text-center py-1.5 px-3">Demo mode · saved on this device only</div>}
+      <div className="flex-1 overflow-y-auto pb-28 lg:pb-10" key={activeTab}>
+        {activeTab === "home" && <DashboardView profile={profile} transactions={transactions} bills={bills} goals={goals} unread={unread} onBell={openInbox} onGoLedger={() => setActiveTab("ledger")} onGoGoals={() => setActiveTab("goals")} onOpenTour={() => setShowTour(true)} showTourCard={tourCard} onDismissTour={closeTour} dark={dark} onToggleTheme={toggleTheme} />}
+        {activeTab === "chat" && <ChatHubView userProfile={profile} transactions={transactions} bills={bills} learned={learned} userId={userId} demoMode={demoMode} />}
+        {activeTab === "ledger" && <LedgerView onImportComplete={handleImportComplete} transactions={transactions} onAdd={handleAdd} onDelete={handleDelete} onEdit={handleEdit} onRecategorize={handleRecategorize} lastImport={lastImport} />}
+        {activeTab === "goals" && <WealthWallView goals={goals} bills={bills} onGoals={g => { setGoals(g); extras.saveGoals(g); }} onBills={b => { setBills(b); extras.saveBills(b); }} />}
+        {activeTab === "profile" && <ProfileView profile={profile} email={email} demoMode={demoMode} onSignOut={handleSignOut} onOpenTour={() => setShowTour(true)} onUpdate={handleProfileUpdate} dark={dark} onToggleTheme={toggleTheme} />}
+      </div>
+      </div>
+
+      <nav className="fixed bottom-0 left-0 right-0 max-w-md mx-auto z-50 lg:hidden" aria-label="Main">
+        <div className="nav-pill border-x-0 border-b-0 px-2 pt-2 flex justify-between" style={{ paddingBottom: "calc(10px + var(--safe-bottom))" }}>
+          {tabs.map(({ id, label, Icon }) => {
+            const on = activeTab === id;
+            return (
+              <button key={id} onClick={() => setActiveTab(id)} aria-current={on ? "page" : undefined} className={`flex-1 flex flex-col items-center gap-1 py-1.5 ${on ? "text-brand-bright" : "text-brand-muted"}`}>
                 <Icon className="h-5 w-5" /><span className="text-[10px] font-bold">{label}</span>
               </button>
             );
@@ -214,7 +253,7 @@ export default function Home_() {
         <Sheet title="Notifications" onClose={() => setShowInbox(false)}>
           {inbox.length === 0 ? <p className="text-sm text-brand-muted py-6 text-center">All quiet. Rent, bill and goal reminders show up here.</p> : (
             <div className="space-y-2">{inbox.map(i => (
-              <div key={i.id} className="card p-3.5"><p className="text-[13px] font-bold">{i.title}</p><p className="text-xs text-brand-muted mt-0.5">{i.body}</p><p className="text-[10px] text-[#B5AA95] mt-1">{new Date(i.at).toLocaleDateString("en-AE", { day: "numeric", month: "short" })}</p></div>
+              <div key={i.id} className="card p-3.5"><p className="text-[13px] font-bold">{i.title}</p><p className="text-xs text-brand-muted mt-0.5">{i.body}</p><p className="text-[10px] text-[#636366] mt-1">{new Date(i.at).toLocaleDateString("en-AE", { day: "numeric", month: "short" })}</p></div>
             ))}</div>
           )}
           <button onClick={() => { setShowInbox(false); setActiveTab("profile"); }} className="btn-ghost w-full rounded-full py-3 text-xs font-bold mt-4">Reminder settings</button>
@@ -224,3 +263,4 @@ export default function Home_() {
     </div>
   );
 }
+

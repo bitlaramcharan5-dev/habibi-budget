@@ -93,7 +93,7 @@ export default function OnboardingChat({ onComplete }: { onComplete: (profile: a
             <span className="text-[11px] font-semibold text-brand-muted tracking-wide">Step {Math.min(i, total)} of {total}</span>
             <span className="w-9" />
           </div>
-          <div className="h-1.5 rounded-full bg-[#F3EAD9] overflow-hidden"><div className="h-1.5 rounded-full bg-gradient-to-r from-brand-sun to-brand-bright transition-all duration-500" style={{ width: `${pct}%` }} /></div>
+          <div className="h-1.5 rounded-full bg-[var(--track)] overflow-hidden"><div className="h-1.5 rounded-full bg-brand-bright transition-all duration-500" style={{ width: `${pct}%` }} /></div>
         </div>
       )}
 
@@ -172,3 +172,4 @@ export default function OnboardingChat({ onComplete }: { onComplete: (profile: a
 function Row({ k, v }: { k: string; v: string }) {
   return <div className="flex justify-between gap-4"><span className="text-brand-muted">{k}</span><span className="font-bold text-right">{v}</span></div>;
 }
+
