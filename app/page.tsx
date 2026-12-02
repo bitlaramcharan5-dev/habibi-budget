@@ -18,6 +18,30 @@ import TourModal from "@/components/TourModal";
 import { Sheet } from "@/components/ui";
 import { Home, MessageCircle, Target, UserRound, Bell, Sun, Moon, BarChart3} from "lucide-react";
 
+
+const DEMO_TXS = [
+  { id: "t1", merchant: "Salary — ACME LLC", amount: 12000, category: "Salary", date: "2026-12-01" },
+  { id: "t2", merchant: "Carrefour Marina Mall", amount: -186.40, category: "Groceries", date: "2026-12-02" },
+  { id: "t3", merchant: "Talabat", amount: -64.00, category: "Food Delivery", date: "2026-12-01" },
+  { id: "t4", merchant: "Careem", amount: -38.50, category: "Ride Apps", date: "2026-12-01" },
+  { id: "t5", merchant: "DEWA", amount: -412.00, category: "DEWA (Electricity & Water)", date: "2026-11-28" },
+  { id: "t6", merchant: "Noon.com", amount: -229.00, category: "Online Shopping", date: "2026-11-27" },
+  { id: "t7", merchant: "Starbucks", amount: -24.00, category: "Cafes & Coffee", date: "2026-11-26" },
+  { id: "t8", merchant: "Etisalat", amount: -299.00, category: "Mobile", date: "2026-11-25" },
+  { id: "t9", merchant: "Netflix", amount: -56.00, category: "Streaming", date: "2026-11-24" },
+  { id: "t10", merchant: "Adnoc Station", amount: -150.00, category: "Fuel", date: "2026-11-22" },
+  { id: "t11", merchant: "Mum — remittance", amount: -1500.00, category: "Remittance", date: "2026-11-20" }
+];
+const DEMO_GOALS = [
+  { name: "Emergency fund", target: 20000, saved: 6500, emoji: "🛟" },
+  { name: "India trip", target: 4000, saved: 1400, emoji: "✈️" }
+];
+const DEMO_BILLS = [
+  { name: "DEWA", amount: 412, day: 5 },
+  { name: "Etisalat", amount: 299, day: 12 },
+  { name: "Netflix", amount: 56, day: 18 }
+];
+
 type ActiveTab = "home" | "chat" | "ledger" | "goals" | "profile";
 const LEGACY_COLS = ["id", "full_name", "salary_aed", "tier", "rent_amount", "rent_cheques", "remittance_target", "lifestyle_area", "habibi_score", "payday_day", "loan_emi"];
 const EXTRA_KEY = "habibi_profile_extra";
@@ -54,6 +78,21 @@ export default function Home_() {
     });
   };
   const [bills, setBills] = useState<Bill[]>([]);
+
+  // Demo mode: persist the demo flag and seed sample content once when stores are empty,
+  // so a fresh demo visitor sees a lived-in app (goals, bills, transactions) instead of blank screens.
+  useEffect(() => {
+    if (!demoMode) return;
+    try {
+      demoStore.enableDemo();
+      if (localStorage.getItem("habibi_demo_seeded") === "1") return;
+      localStorage.setItem("habibi_demo_seeded", "1");
+    } catch {}
+    if (demoStore.loadTransactions().length === 0) { demoStore.saveTransactions(DEMO_TXS); setTransactions(DEMO_TXS); }
+    if (extras.goals().length === 0) { extras.saveGoals(DEMO_GOALS); setGoals(DEMO_GOALS); }
+    if (extras.bills().length === 0) { extras.saveBills(DEMO_BILLS); setBills(DEMO_BILLS); }
+  }, [demoMode]);
+
   const [goals, setGoals] = useState<Goal[]>([]);
   const [learned, setLearned] = useState<Learned>({});
   const [inbox, setInbox] = useState<InboxItem[]>([]);
@@ -193,7 +232,7 @@ export default function Home_() {
       </div>
     );
   }
-  if (needsAuth && !demoMode) return <AuthView onDemo={() => { setNeedsAuth(false); setDemoMode(true); }} />;
+  if (needsAuth && !demoMode) return <AuthView onDemo={() => { demoStore.enableDemo(); const p = demoStore.loadProfile(); if (p) { setProfile(p); setTransactions(demoStore.loadTransactions()); } setNeedsAuth(false); setDemoMode(true); }} />;
   if (!profile) return <OnboardingChat onComplete={handleProfileComplete} />;
 
   const tabs: { id: ActiveTab; label: string; Icon: any }[] = [
