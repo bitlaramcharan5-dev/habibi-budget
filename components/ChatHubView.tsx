@@ -1,9 +1,12 @@
 "use client";
+import React from "react";
 
 import { useState, useRef, useEffect } from "react";
 import { AGENTS, AgentKey } from "@/lib/agents";
 import { supabase } from "@/lib/supabase";
-import { Send, Flame, ArrowUpRight, RotateCcw } from "lucide-react";
+import { Send, Flame, ArrowUpRight, RotateCcw, Sparkles, Palmtree, BarChart3, Timer, Compass, Crown, Scale} from "lucide-react";
+
+const AGENT_ICON: Record<string, React.ComponentType<any>> = { ORCHESTRATOR: Palmtree, SAVAGE_HABIBI: Flame, ANALYST: BarChart3, COACH: Timer, SCOUT: Compass, SHEIKH: Crown, ACCOUNTANT: Scale };
 import { Profile, Tx, Bill, personaInfo, spendOf, isIncome } from "@/lib/finance";
 import Mascot from "./Mascot";
 
@@ -141,7 +144,8 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
         <div className="flex overflow-x-auto px-3 py-2.5 gap-2 no-scrollbar">
           {(["AUTO", "COACH", "ANALYST", "SCOUT", "SHEIKH", "ACCOUNTANT"] as const).map(k => (
             <button key={k} onClick={() => setForced(k)} className={`chip flex items-center gap-1.5 px-3.5 py-2 text-[11px] font-semibold whitespace-nowrap ${forced === k ? "chip-active" : ""}`}>
-              {k === "AUTO" ? "✨ Auto" : `${AGENTS[k].icon} ${AGENTS[k].name}`}
+              {k === "AUTO" ? <Sparkles className="h-3.5 w-3.5" /> : (() => { const I = AGENT_ICON[k]; return <I className="h-3.5 w-3.5" />; })()}
+              {k === "AUTO" ? "Auto" : AGENTS[k].name}
             </button>
           ))}
         </div>
@@ -192,7 +196,10 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
 
       <div className="p-3 border-t border-brand-line bg-[var(--nav)] backdrop-blur-xl">
         <div className="flex items-center gap-2">
-          <input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === "Enter" && send(input)} placeholder={roast ? "Say something, if you dare" : "Message Habibi"} className="flex-1 input-soft rounded-full px-5 py-3.5 text-sm" aria-label="Message" />
+          <div className="flex-1 relative">
+            <Sparkles className="h-4 w-4 text-brand-bright absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === "Enter" && send(input)} placeholder={roast ? "Ask, if you dare" : "Ask anything..."} className="w-full input-soft rounded-full pl-11 pr-5 py-3.5 text-sm" aria-label="Message" />
+          </div>
           <button onClick={() => send(input)} disabled={!input.trim() || loading} className={`w-12 h-12 rounded-full flex items-center justify-center btn-primary`} aria-label="Send"><Send className="h-4 w-4" /></button>
         </div>
         <p className="text-[10px] text-brand-muted text-center mt-2">AI can make mistakes. Educational guidance, not financial advice.</p>

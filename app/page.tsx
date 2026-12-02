@@ -228,9 +228,9 @@ export default function Home_() {
       <div className="flex flex-col min-h-screen max-w-md mx-auto lg:max-w-3xl lg:w-full lg:px-6">
       {demoMode && <div className="bg-[rgba(255,159,10,0.16)] text-[#FF9F0A] text-[10px] font-bold tracking-[0.12em] uppercase text-center py-1.5 px-3">Demo mode · saved on this device only</div>}
       <div className="flex-1 overflow-y-auto pb-28 lg:pb-10" key={activeTab}>
-        {activeTab === "home" && <DashboardView profile={profile} transactions={transactions} bills={bills} goals={goals} unread={unread} onBell={openInbox} onGoLedger={() => setActiveTab("ledger")} onGoGoals={() => setActiveTab("goals")} onOpenTour={() => setShowTour(true)} showTourCard={tourCard} onDismissTour={closeTour} dark={dark} onToggleTheme={toggleTheme} />}
+        {activeTab === "home" && <DashboardView profile={profile} transactions={transactions} bills={bills} goals={goals} unread={unread} onBell={openInbox} onGoLedger={() => setActiveTab("ledger")} onGoGoals={() => setActiveTab("goals")} onGoChat={() => setActiveTab("chat")} onOpenTour={() => setShowTour(true)} showTourCard={tourCard} onDismissTour={closeTour} dark={dark} onToggleTheme={toggleTheme} />}
         {activeTab === "chat" && <ChatHubView userProfile={profile} transactions={transactions} bills={bills} learned={learned} userId={userId} demoMode={demoMode} />}
-        {activeTab === "ledger" && <LedgerView onImportComplete={handleImportComplete} transactions={transactions} onAdd={handleAdd} onDelete={handleDelete} onEdit={handleEdit} onRecategorize={handleRecategorize} lastImport={lastImport} />}
+        {activeTab === "ledger" && <LedgerView onImportComplete={handleImportComplete} transactions={transactions} onAdd={handleAdd} onDelete={handleDelete} onEdit={handleEdit} onRecategorize={handleRecategorize} lastImport={lastImport} onGoChat={() => setActiveTab("chat")} />}
         {activeTab === "goals" && <WealthWallView goals={goals} bills={bills} onGoals={g => { setGoals(g); extras.saveGoals(g); }} onBills={b => { setBills(b); extras.saveBills(b); }} />}
         {activeTab === "profile" && <ProfileView profile={profile} email={email} demoMode={demoMode} onSignOut={handleSignOut} onOpenTour={() => setShowTour(true)} onUpdate={handleProfileUpdate} dark={dark} onToggleTheme={toggleTheme} />}
       </div>

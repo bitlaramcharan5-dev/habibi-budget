@@ -1,11 +1,15 @@
 "use client";
+import React from "react";
 
 import { useState, useMemo } from "react";
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, User, Users, Home, Receipt, CalendarDays, Briefcase, GraduationCap, Rocket, Target} from "lucide-react";
+
+const OB_ICON: Record<string, React.ComponentType<any>> = { user: User, users: Users, home: Home, receipt: Receipt, calendar: CalendarDays, briefcase: Briefcase, grad: GraduationCap, rocket: Rocket };
+const PERSONA_ICON: Record<string, React.ComponentType<any>> = { Salaried: Briefcase, Student: GraduationCap, Homemaker: Home, "Self-employed": Rocket };
 import { personaInfo, Persona } from "@/lib/finance";
 
 type Answers = Record<string, any>;
-type Step = { key: string; title: string; sub?: string; kind: "welcome" | "text" | "number" | "cards" | "date" | "summary"; placeholder?: string; options?: { value: any; label: string; emoji: string; hint?: string }[]; optional?: boolean; suffix?: string };
+type Step = { key: string; title: string; sub?: string; kind: "welcome" | "text" | "number" | "cards" | "date" | "summary"; placeholder?: string; options?: { value: any; label: string; icon?: string; hint?: string }[]; optional?: boolean; suffix?: string };
 
 const AREAS = ["Marina", "JVC", "Deira", "Business Bay", "Al Nahda", "Mirdif", "Karama", "Downtown"];
 
@@ -15,18 +19,18 @@ function buildSteps(a: Answers): Step[] {
   const steps: Step[] = [
     { key: "welcome", kind: "welcome", title: "Welcome to Habibi Budget", sub: "Your money friend for life in the UAE. Six quick questions and your plan is ready." },
     { key: "full_name", kind: "text", title: "What should we call you?", sub: "Just a first name is perfect.", placeholder: "Your name" },
-    { key: "gender", kind: "cards", title: `Nice to meet you${first ? ", " + first : ""}!`, sub: "How should we talk to you?", options: [{ value: "female", label: "Female", emoji: "👩" }, { value: "male", label: "Male", emoji: "👨" }, { value: "other", label: "Prefer not to say", emoji: "🙂" }] },
+    { key: "gender", kind: "cards", title: `Nice to meet you${first ? ", " + first : ""}!`, sub: "How should we talk to you?", options: [{ value: "female", label: "Female", icon: "user" }, { value: "male", label: "Male", icon: "user" }, { value: "other", label: "Prefer not to say", icon: "users" }] },
     { key: "persona", kind: "cards", title: "What describes you best?", sub: "We shape your plan, tips and tone around this.", options: [
-      { value: "salaried", label: "Salaried", emoji: "💼", hint: "Monthly salary" },
-      { value: "student", label: "Student", emoji: "🎓", hint: "Allowance or part-time" },
-      { value: "housewife", label: "Homemaker", emoji: "🏡", hint: "Run the household budget" },
-      { value: "business", label: "Self-employed", emoji: "🚀", hint: "Irregular income" }] }
+      { value: "salaried", label: "Salaried", icon: "briefcase", hint: "Monthly salary" },
+      { value: "student", label: "Student", icon: "grad", hint: "Allowance or part-time" },
+      { value: "housewife", label: "Homemaker", icon: "home", hint: "Run the household budget" },
+      { value: "business", label: "Self-employed", icon: "rocket", hint: "Irregular income" }] }
   ];
-  if (a.persona !== "student") steps.push({ key: "household_size", kind: "cards", title: "Who is this budget for?", sub: "Family plans track groceries, school and shared costs.", options: [{ value: 1, label: "Just me", emoji: "🧍" }, { value: 2, label: "Two of us", emoji: "👫" }, { value: 3, label: "Three", emoji: "👨‍👩‍👦" }, { value: 4, label: "Four", emoji: "👨‍👩‍👧‍👦" }, { value: 5, label: "Five or more", emoji: "🏠" }] });
+  if (a.persona !== "student") steps.push({ key: "household_size", kind: "cards", title: "Who is this budget for?", sub: "Family plans track groceries, school and shared costs.", options: [{ value: 1, label: "Just me", icon: "user" }, { value: 2, label: "Two of us", icon: "users" }, { value: 3, label: "Three", icon: "users" }, { value: 4, label: "Four", icon: "users" }, { value: 5, label: "Five or more", icon: "home" }] });
   steps.push({ key: "salary_aed", kind: "number", title: p.incomeQuestion, sub: "In AED. Rough is fine, you can change it later.", placeholder: "e.g. 12000", suffix: "AED" });
   steps.push({ key: "rent_amount", kind: "number", title: "What is your total rent for the year?", sub: a.persona === "student" ? "Enter 0 if you live with family or your housing is covered." : "The full yearly amount, not one cheque. Enter 0 if none.", placeholder: "e.g. 72000", suffix: "AED / year" });
   if (Number(a.rent_amount) > 0) {
-    steps.push({ key: "rent_cheques", kind: "cards", title: "How many cheques do you pay it in?", sub: "We work out the monthly share for you.", options: [{ value: 1, label: "1 cheque", emoji: "1️⃣" }, { value: 2, label: "2 cheques", emoji: "2️⃣" }, { value: 4, label: "4 cheques", emoji: "4️⃣" }, { value: 6, label: "6 cheques", emoji: "6️⃣" }, { value: 12, label: "Monthly", emoji: "📅" }] });
+    steps.push({ key: "rent_cheques", kind: "cards", title: "How many cheques do you pay it in?", sub: "We work out the monthly share for you.", options: [{ value: 1, label: "1 cheque", icon: "receipt" }, { value: 2, label: "2 cheques", icon: "receipt" }, { value: 4, label: "4 cheques", icon: "receipt" }, { value: 6, label: "6 cheques", icon: "receipt" }, { value: 12, label: "Monthly", icon: "calendar" }] });
     steps.push({ key: "rent_next_due", kind: "date", title: "When is your next rent cheque due?", sub: "We will remind you and count it in what you can spend. Skip if you are not sure.", optional: true });
   }
   steps.push({ key: "remittance_target", kind: "number", title: "Do you send money home each month?", sub: "Enter the amount in AED, or 0 if not.", placeholder: "e.g. 1500", suffix: "AED / month" });
@@ -104,7 +108,7 @@ export default function OnboardingChat({ onComplete }: { onComplete: (profile: a
             <h1 className="font-display text-[32px] leading-tight font-extrabold">{step.title}</h1>
             <p className="text-sm text-brand-muted leading-relaxed px-4">{step.sub}</p>
             <div className="flex justify-center gap-2 text-[11px] font-semibold text-brand-ink/70 pt-1">
-              <span className="chip px-3 py-1.5">🏠 Rent cheques</span><span className="chip px-3 py-1.5">🧾 Statements</span><span className="chip px-3 py-1.5">🎯 Goals</span>
+              <span className="chip px-3 py-1.5 flex items-center gap-1.5"><Home className="h-3 w-3" strokeWidth={1.8} />Rent cheques</span><span className="chip px-3 py-1.5 flex items-center gap-1.5"><Receipt className="h-3 w-3" strokeWidth={1.8} />Statements</span><span className="chip px-3 py-1.5 flex items-center gap-1.5"><Target className="h-3 w-3" strokeWidth={1.8} />Goals</span>
             </div>
           </div>
         )}
@@ -119,7 +123,7 @@ export default function OnboardingChat({ onComplete }: { onComplete: (profile: a
               <div className={step.options!.length > 4 ? "grid grid-cols-2 gap-3" : "space-y-3"}>
                 {step.options!.map(o => (
                   <button key={String(o.value)} onClick={() => advance({ [step.key]: o.value })} className={`opt w-full px-4 py-3.5 flex items-center gap-3 ${a[step.key] === o.value ? "opt-on" : ""}`}>
-                    <span className="text-2xl">{o.emoji}</span>
+                    <span className="text-brand-bright">{(() => { const I = OB_ICON[o.icon || "user"]; return <I className="h-6 w-6" strokeWidth={1.8} />; })()}</span>
                     <span><span className="block text-[15px] font-bold">{o.label}</span>{o.hint && <span className="block text-[11px] text-brand-muted">{o.hint}</span>}</span>
                   </button>
                 ))}
@@ -146,7 +150,7 @@ export default function OnboardingChat({ onComplete }: { onComplete: (profile: a
 
         {step.kind === "summary" && (
           <div className="space-y-5 text-center">
-            <div className="scale-in w-20 h-20 rounded-full bg-brand-foam mx-auto flex items-center justify-center text-4xl">{info.emoji}</div>
+            <div className="scale-in w-20 h-20 rounded-full bg-brand-foam mx-auto flex items-center justify-center text-brand-bright">{(() => { const I = PERSONA_ICON[info.label] || Briefcase; return <I className="h-9 w-9" strokeWidth={1.6} />; })()}</div>
             <h1 className="font-display text-[28px] font-extrabold leading-tight">{a.full_name ? `${String(a.full_name).split(" ")[0]}, your ` : "Your "}{info.plan.toLowerCase()} is ready</h1>
             <p className="text-sm text-brand-muted">{info.tagline}</p>
             <div className="card p-4 text-left space-y-2 text-sm">

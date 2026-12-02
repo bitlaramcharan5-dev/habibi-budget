@@ -47,11 +47,11 @@ export const CATEGORY_DEFS: CategoryDef[] = [
   { name: "Apps & Cloud", group: "Subscriptions", emoji: "📺", color: "#7B61FF" },
   { name: "Gym Membership", group: "Subscriptions", emoji: "🏋️", color: "#7B61FF" },
   { name: "Software", group: "Subscriptions", emoji: "📺", color: "#7B61FF" },
-  { name: "Doctor & Clinic", group: "Health", emoji: "💊", color: "#EF6F6C" },
-  { name: "Pharmacy", group: "Health", emoji: "💊", color: "#EF6F6C" },
-  { name: "Dental", group: "Health", emoji: "🦷", color: "#EF6F6C" },
-  { name: "Insurance Claims", group: "Health", emoji: "💊", color: "#EF6F6C" },
-  { name: "Fitness & Sports", group: "Health", emoji: "💊", color: "#EF6F6C" },
+  { name: "Doctor & Clinic", group: "Health", emoji: "💊", color: "#32ADE6" },
+  { name: "Pharmacy", group: "Health", emoji: "💊", color: "#32ADE6" },
+  { name: "Dental", group: "Health", emoji: "🦷", color: "#32ADE6" },
+  { name: "Insurance Claims", group: "Health", emoji: "💊", color: "#32ADE6" },
+  { name: "Fitness & Sports", group: "Health", emoji: "💊", color: "#32ADE6" },
   { name: "Kids & School Fees", group: "Family", emoji: "🏫", color: "#F4A261" },
   { name: "Nanny & Maid", group: "Family", emoji: "🧹", color: "#F4A261" },
   { name: "Remittance", group: "Family", emoji: "💸", color: "#F4A261" },
@@ -217,3 +217,4 @@ export function categoryListText(): string {
   for (const c of CATEGORY_DEFS) (groups[c.group] = groups[c.group] || []).push(`${c.emoji} ${c.name}`);
   return Object.entries(groups).map(([g, items]) => `${g}: ${items.join(", ")}`).join("\n");
 }
+

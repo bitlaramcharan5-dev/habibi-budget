@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Upload, Lock, ClipboardPaste, Plus, Trash2, Pencil, Search, FileText, CheckCircle2, AlertCircle } from "lucide-react";
+import { Upload, Lock, ClipboardPaste, Plus, Trash2, Pencil, Search, FileText, CheckCircle2, AlertCircle, Sparkles, Palmtree} from "lucide-react";
+import MerchantAvatar from "./MerchantAvatar";
 import { CATEGORY_DEFS, CATEGORY_EMOJI, CATEGORY_COLOR, CATEGORY_GROUP, normalizeCategory, isIncome, aed } from "@/lib/finance";
 import { Sheet, EmptyState } from "@/components/ui";
 
@@ -22,9 +23,9 @@ function CategorySelect({ value, onChange, className = "" }: { value: string; on
   );
 }
 
-export default function LedgerView({ onImportComplete, transactions, onAdd, onDelete, onEdit, onRecategorize, lastImport }: {
+export default function LedgerView({ onImportComplete, transactions, onAdd, onDelete, onEdit, onRecategorize, lastImport, onGoChat = () => {} }: {
   onImportComplete: (txs: any[]) => ImportSummary | void; transactions: any[]; onAdd: (tx: any) => void; onDelete: (index: number) => void; onEdit: (index: number, tx: any) => void;
-  onRecategorize: (index: number, category: string) => void; lastImport: ImportSummary | null;
+  onRecategorize: (index: number, category: string) => void; lastImport: ImportSummary | null; onGoChat?: () => void;
 }) {
   const [editIndex, setEditIndex] = useState<number | null>(null);
   const [mMerchant, setMMerchant] = useState("");
@@ -43,6 +44,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "review" | "income">("all");
+  const [month, setMonth] = useState<string>("all");
   const [showAdd, setShowAdd] = useState(false);
   const [pickIndex, setPickIndex] = useState<number | null>(null);
 
@@ -155,8 +157,25 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
     if (filter === "income" && !isIncome(t)) return false;
     if (query && !`${t.merchant} ${t.category}`.toLowerCase().includes(query.toLowerCase())) return false;
     return true;
-  }), [transactions, filter, query]);
+    if (month !== "all" && !String(t.date).startsWith(month)) return false;
+    return true;
+  }), [transactions, filter, query, month]);
   const reviewCount = transactions.filter(t => t.category === "Uncategorized").length;
+  const monthOpts = useMemo(() => Array.from(new Set(transactions.map(t => String(t.date).slice(0, 7)))).sort().reverse(), [transactions]);
+  const catDelta = useMemo(() => {
+    const now = new Date();
+    const cur = now.toISOString().slice(0, 7);
+    const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const prev = prevDate.toISOString().slice(0, 7);
+    const sum = (m: string) => transactions.filter(t => String(t.date).startsWith(m) && !isIncome(t)).reduce((acc: Record<string, number>, t) => { const c = t.category || "Uncategorized"; acc[c] = (acc[c] || 0) + Math.abs(Number(t.amount)); return acc; }, {});
+    const a = sum(cur), b = sum(prev);
+    const out: Record<string, number> = {};
+    for (const c of Array.from(new Set([...Object.keys(a), ...Object.keys(b)]))) {
+      const base = b[c] || 0;
+      out[c] = base > 0 ? ((a[c] || 0) - base) / base * 100 : (a[c] ? 100 : 0);
+    }
+    return out;
+  }, [transactions]);
   const ready = !!pending || !!fileText || !!pastedSms.trim();
 
   return (
@@ -194,7 +213,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
         <div className="flex items-center gap-2 text-sm font-bold pt-1"><ClipboardPaste className="h-4 w-4 text-brand-mid" />Or paste bank SMS alerts</div>
         <textarea value={pastedSms} onChange={e => setPastedSms(e.target.value)} rows={3} data-testid="sms-input"
           placeholder={"AED 45.00 spent at CARIBOU COFFEE on 12-11-2026\nAED 320.00 spent at TALABAT on 13-11-2026"} className="w-full input-soft rounded-2xl px-4 py-3 text-xs" />
-        {error && <div className="flex gap-2 bg-[rgba(255,69,58,0.14)] rounded-2xl p-3 text-[11px] text-[#FF6B60]"><AlertCircle className="h-4 w-4 shrink-0" /><span>{error}</span></div>}
+        {error && <div className="flex gap-2 bg-[rgba(4,118,208,0.12)] rounded-2xl p-3 text-[11px] text-[#0476D0]"><AlertCircle className="h-4 w-4 shrink-0" /><span>{error}</span></div>}
         {ready && (
           <button onClick={processFile} disabled={loading} data-testid="extract" className="w-full btn-primary py-3.5 rounded-full text-xs font-bold flex items-center justify-center gap-2">
             {loading ? <><span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />{stage || "Working"}</> : <><CheckCircle2 className="h-4 w-4" />Sort my transactions</>}
@@ -205,16 +224,23 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
 
       {/* List */}
       <div className="flex items-center justify-between pt-1">
-        <p className="font-display text-lg font-extrabold">Transactions <span className="text-brand-muted text-sm font-semibold">{transactions.length}</span></p>
-        <button onClick={() => { setEditIndex(null); setMMerchant(""); setMAmount(""); setMCategory(""); setShowAdd(true); }} className="btn-primary rounded-full px-3.5 py-2 text-[11px] font-bold flex items-center gap-1"><Plus className="h-3.5 w-3.5" />Add</button>
+        <p className="font-display text-lg font-bold">Transactions <span className="text-brand-muted text-sm font-semibold">{transactions.length}</span></p>
+        <button onClick={() => { setEditIndex(null); setMMerchant(""); setMAmount(""); setMCategory(""); setShowAdd(true); }} className="btn-primary rounded-full px-3.5 py-2 text-[11px] font-bold flex items-center gap-1"><Plus className="h-3.5 w-3.5" />New</button>
       </div>
       {transactions.length > 0 && (
         <>
-          <div className="relative"><Search className="h-4 w-4 text-brand-muted absolute left-4 top-1/2 -translate-y-1/2" /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search merchant or category" className="w-full input-soft rounded-full pl-10 pr-4 py-2.5 text-xs" /></div>
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1"><Search className="h-4 w-4 text-brand-muted absolute left-4 top-1/2 -translate-y-1/2" /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search transactions..." className="w-full input-soft rounded-full pl-10 pr-4 py-2.5 text-xs" /></div>
+            <button onClick={onGoChat} className="chip px-3.5 py-2.5 text-[11px] font-bold flex items-center gap-1.5 shrink-0"><Sparkles className="h-3.5 w-3.5 text-brand-bright" />Ask AI</button>
+          </div>
+          <div className="flex gap-2 items-center">
             {([["all", "All"], ["review", `To review${reviewCount ? " " + reviewCount : ""}`], ["income", "Money in"]] as const).map(([k, l]) => (
               <button key={k} onClick={() => setFilter(k)} className={`chip px-3.5 py-1.5 text-[11px] font-semibold ${filter === k ? "chip-active" : ""}`}>{l}</button>
             ))}
+            <select value={month} onChange={e => setMonth(e.target.value)} className="chip px-3 py-1.5 text-[11px] font-semibold ml-auto bg-transparent" aria-label="Month">
+              <option value="all">All months</option>
+              {monthOpts.map(m => <option key={m} value={m}>{new Date(m + "-02").toLocaleDateString("en-AE", { month: "long", year: "numeric" })}</option>)}
+            </select>
           </div>
           <div className="card divide-y divide-brand-line overflow-hidden" data-testid="tx-list">
             {rows.length === 0 && <p className="p-5 text-center text-xs text-brand-muted">Nothing matches.</p>}
@@ -222,13 +248,14 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
               const inc = isIncome(t);
               return (
                 <div key={i} className="flex items-center gap-3 px-3.5 py-3">
-                  <button onClick={() => setPickIndex(i)} className="w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0" style={{ background: CATEGORY_COLOR[t.category] || "#2C2C2E" }} aria-label="Change category">{CATEGORY_EMOJI[t.category] || "📦"}</button>
+                  <button onClick={() => setPickIndex(i)} className="shrink-0" aria-label="Change category"><MerchantAvatar merchant={t.merchant} category={t.category} color={CATEGORY_COLOR[t.category] || "#2C2C2E"} /></button>
                   <div className="min-w-0 flex-1">
                     <p className="text-[13px] font-bold truncate">{t.merchant}</p>
                     <button onClick={() => setPickIndex(i)} className={`text-[11px] ${t.category === "Uncategorized" ? "text-brand-coral font-semibold" : "text-brand-muted"}`}>{t.date} · {t.category}</button>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className={`text-[13px] font-extrabold ${inc ? "text-[#30D158]" : ""}`}>{inc ? "+" : "-"}{aed(Math.abs(Number(t.amount)))}</p>
+                    <p className={`text-[13px] font-bold ${inc ? "text-[#30D158]" : ""}`}>{inc ? "+" : "-"}{aed(Math.abs(Number(t.amount)))}</p>
+                    {!inc && (() => { const d = catDelta[t.category || "Uncategorized"] || 0; if (!d) return null; const up = d > 0; return <p className={`text-[10px] font-semibold mt-0.5 ${up ? "text-[#0476D0]" : "text-[#30D158]"}`}>{up ? "+" : ""}{Math.round(d)}%</p>; })()}
                     <div className="flex justify-end gap-2.5 mt-0.5">
                       <button onClick={() => startEdit(i)} className="text-brand-muted hover:text-brand-mid" aria-label="Edit"><Pencil className="h-3.5 w-3.5" /></button>
                       <button onClick={() => onDelete(i)} className="text-brand-muted hover:text-brand-coral" aria-label="Delete"><Trash2 className="h-3.5 w-3.5" /></button>
@@ -240,7 +267,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
           </div>
         </>
       )}
-      {transactions.length === 0 && <EmptyState emoji="🌴" title="No transactions yet" body="Import a statement above, paste a bank SMS, or add one by hand. Habibi sorts everything for you." />}
+      {transactions.length === 0 && <EmptyState icon={<Palmtree className="h-8 w-8" strokeWidth={1.5} />} title="No transactions yet" body="Import a statement above, paste a bank SMS, or add one by hand. Habibi sorts everything for you." />}
 
       {showAdd && (
         <Sheet title={editIndex !== null ? "Edit transaction" : "Add a transaction"} onClose={() => { setShowAdd(false); setEditIndex(null); }}>

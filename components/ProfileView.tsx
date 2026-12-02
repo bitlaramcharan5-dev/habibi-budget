@@ -1,8 +1,11 @@
 "use client";
+import React from "react";
 
 import { useState, useEffect } from "react";
 import { AGENTS } from "@/lib/agents";
-import { LogOut, PlayCircle, Mail, Wallet, Home, Users, MapPin, Pencil, Bell, BellRing } from "lucide-react";
+import { LogOut, PlayCircle, Mail, Wallet, Home, Users, MapPin, Pencil, Bell, BellRing, Briefcase, GraduationCap, Rocket} from "lucide-react";
+
+const PERSONA_ICON: Record<string, React.ComponentType<any>> = { Salaried: Briefcase, Student: GraduationCap, Homemaker: Home, "Self-employed": Rocket };
 import { personaInfo, aed, rentFacts } from "@/lib/finance";
 import { extras, NotifPrefs } from "@/lib/extras";
 import { notificationSupport, askPermission, testNotification } from "@/lib/reminders";
@@ -68,14 +71,14 @@ export default function ProfileView({ profile, email, demoMode, onSignOut, onOpe
 
   return (
     <div className="p-4 space-y-5 max-w-md mx-auto tab-enter">
-      <div className="pt-1"><p className="eyebrow">You</p><h1 className="font-display text-[28px] font-extrabold tracking-tight mt-1">Profile</h1></div>
+      <div className="pt-1"><p className="eyebrow">You</p><h1 className="font-display text-[28px] font-bold tracking-tight mt-1">Profile</h1></div>
 
       <div className="hero-card p-5 flex items-center gap-4 fade-up">
         <div className="h-14 w-14 rounded-full bg-brand-bright text-white flex items-center justify-center font-display text-2xl font-extrabold">{name.trim().charAt(0).toUpperCase()}</div>
         <div className="min-w-0">
-          <p className="font-display text-lg font-extrabold truncate">{name}</p>
+          <p className="font-display text-lg font-bold truncate">{name}</p>
           <p className="text-xs text-white/70 truncate">{demoMode ? "Demo mode, data stays on this device" : email || "Signed in"}</p>
-          <span className="inline-block mt-1.5 text-[10px] font-bold tracking-wider px-2.5 py-1 rounded-full bg-white/15">{info.emoji} {info.plan.toUpperCase()}</span>
+          <span className="inline-flex items-center gap-1.5 mt-1.5 text-[10px] font-bold tracking-wider px-2.5 py-1 rounded-full bg-white/15">{(() => { const I = PERSONA_ICON[info.label] || Briefcase; return <I className="h-3 w-3" strokeWidth={2} />; })()}{info.plan.toUpperCase()}</span>
         </div>
       </div>
 
@@ -112,7 +115,7 @@ export default function ProfileView({ profile, email, demoMode, onSignOut, onOpe
 
       <button onClick={onOpenTour} className="btn-ghost w-full rounded-2xl py-3.5 flex items-center justify-center gap-2 font-bold text-sm"><PlayCircle className="h-5 w-5" />Take the 1 minute tour</button>
 
-      <button onClick={onSignOut} className="w-full rounded-2xl py-3.5 border border-transparent text-[#FF453A] bg-[rgba(255,69,58,0.12)] flex items-center justify-center gap-2 font-bold text-sm hover:bg-[rgba(255,69,58,0.2)]">
+      <button onClick={onSignOut} className="w-full rounded-2xl py-3.5 border border-transparent text-[#0476D0] bg-[rgba(4,118,208,0.10)] flex items-center justify-center gap-2 font-bold text-sm hover:bg-[rgba(4,118,208,0.18)]">
         <LogOut className="h-4 w-4" /><span>{demoMode ? "Exit demo and clear data" : "Sign out"}</span>
       </button>
       <p className="text-center text-[10px] text-brand-muted pb-4">Habibi Budget · AI guidance, not financial advice</p>

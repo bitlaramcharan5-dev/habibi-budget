@@ -41,15 +41,15 @@ export function Progress({ pct, color = "var(--accent)", over = false }: { pct: 
   const w = Math.max(2, Math.min(100, pct));
   return (
     <div className="h-2 rounded-full bg-[var(--track)] overflow-hidden">
-      <div className="h-2 rounded-full bar-grow" style={{ width: `${w}%`, background: over ? "#FF453A" : color }} />
+      <div className="h-2 rounded-full bar-grow" style={{ width: `${w}%`, background: over ? "#0476D0" : color }} />
     </div>
   );
 }
 
-export function EmptyState({ emoji, title, body, action }: { emoji: string; title: string; body: string; action?: React.ReactNode }) {
+export function EmptyState({ icon, title, body, action }: { icon: React.ReactNode; title: string; body: string; action?: React.ReactNode }) {
   return (
     <div className="card-tint p-6 text-center space-y-2 fade-up">
-      <div className="text-4xl float">{emoji}</div>
+      <div className="float flex justify-center text-brand-muted">{icon}</div>
       <p className="font-display text-lg font-extrabold">{title}</p>
       <p className="text-xs text-brand-muted leading-relaxed">{body}</p>
       {action && <div className="pt-2">{action}</div>}
@@ -57,3 +57,18 @@ export function EmptyState({ emoji, title, body, action }: { emoji: string; titl
   );
 }
 
+
+export function Ring({ pct, size = 44, stroke = 4, color = "#30D158", track = "var(--track)" }: { pct: number; size?: number; stroke?: number; color?: string; track?: string }) {
+  const p = Math.max(0, Math.min(100, pct));
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  return (
+    <span className="relative inline-flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} stroke={track} strokeWidth={stroke} fill="none" />
+        <circle cx={size / 2} cy={size / 2} r={r} stroke={color} strokeWidth={stroke} fill="none" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - p / 100)} />
+      </svg>
+      <span className="absolute text-[10px] font-bold" style={{ color }}>{Math.round(p)}%</span>
+    </span>
+  );
+}

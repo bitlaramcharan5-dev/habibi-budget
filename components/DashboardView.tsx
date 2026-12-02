@@ -1,12 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, Upload, Bell, Sparkles, CalendarClock, Target, TrendingDown, Wallet, ShieldCheck, AlertTriangle, ChevronRight, Check, Sun, Moon} from "lucide-react";
+import { Plus, Upload, Bell, Sparkles, CalendarClock, Target, TrendingDown, Wallet, ShieldCheck, AlertTriangle, ChevronRight, Check, Sun, Moon, Receipt} from "lucide-react";
 import { Profile, Tx, Bill, monthFacts, rentFacts, canAfford, extractAmount, nudges, upcoming, personaInfo, aed, fmt, CATEGORY_EMOJI, CATEGORY_COLOR, isIncome, spendOf, habibiScore } from "@/lib/finance";
 import { Goal } from "@/lib/extras";
-import { CountUp, Progress, EmptyState } from "@/components/ui";
+import { CountUp, Progress, EmptyState, Ring} from "@/components/ui";
+import CategoryIcon, { GoalIcon } from "./CategoryIcon";
 
-export default function DashboardView({ profile, transactions, bills, goals, unread, onBell, onGoLedger, onGoGoals, onOpenTour, showTourCard, onDismissTour, dark = true, onToggleTheme = () => {} }: {
+export default function DashboardView({ profile, transactions, bills, goals, unread, onBell, onGoLedger, onGoGoals, onGoChat = () => {}, onOpenTour, showTourCard, onDismissTour, dark = true, onToggleTheme = () => {} }: {
+  onGoChat?: () => void;
   dark?: boolean; onToggleTheme?: () => void;
   profile: Profile; transactions: Tx[]; bills: Bill[]; goals: Goal[]; unread: number; onBell: () => void; onGoLedger: () => void; onGoGoals: () => void; onOpenTour: () => void; showTourCard: boolean; onDismissTour: () => void;
 }) {
@@ -33,7 +35,7 @@ export default function DashboardView({ profile, transactions, bills, goals, unr
       <div className="flex justify-between items-start pt-1">
         <div>
           <p className="eyebrow">{info.emoji} {info.plan}</p>
-          <h1 className="font-display text-[28px] font-extrabold tracking-tight mt-1">Hey, {firstName}</h1>
+          <h1 className="font-display text-[28px] font-bold tracking-tight mt-1">Hey, {firstName}</h1>
           <p className="text-xs text-brand-muted mt-1 max-w-[230px]">{info.tagline}</p>
         </div>
         <div className="flex items-center gap-2 mt-1">
@@ -49,7 +51,7 @@ export default function DashboardView({ profile, transactions, bills, goals, unr
 
       {showTourCard && (
         <div className="card-tint p-4 flex items-center gap-3 fade-up">
-          <span className="text-2xl">👋</span>
+          
           <div className="flex-1"><p className="text-sm font-bold">New here?</p><p className="text-[11px] text-brand-muted">A 1 minute tour shows what each tab does.</p></div>
           <button onClick={onOpenTour} className="btn-primary rounded-full px-3.5 py-2 text-[11px] font-bold">Show me</button>
           <button onClick={onDismissTour} className="text-[11px] text-brand-muted font-semibold px-1">Hide</button>
@@ -70,10 +72,16 @@ export default function DashboardView({ profile, transactions, bills, goals, unr
         </div>
         <div className="grid grid-cols-3 gap-2 pt-3 mt-1 border-t border-white/15 text-xs">
           <div><p className="text-white/55">{info.incomeLabel.split(" ").pop()}</p><p className="font-bold text-[#30D158]">{aed(f.statedIncome)}</p></div>
-          <div><p className="text-white/55">Spent</p><p className="font-bold text-[#FF6B60]">{aed(f.spentTotal)}</p></div>
+          <div><p className="text-white/55">Spent</p><p className="font-bold text-[#0476D0]">{aed(f.spentTotal)}</p></div>
           <div className="text-right"><p className="text-white/55">Net flow</p><p className="font-bold">{netFlow < 0 ? "-" : ""}{aed(Math.abs(netFlow))}</p></div>
         </div>
       </div>
+
+      <button onClick={onGoChat} className="card w-full p-4 flex items-center gap-3.5 text-left fade-up fade-up-2">
+        <span className="w-11 h-11 rounded-2xl bg-brand-bright flex items-center justify-center shrink-0"><Sparkles className="h-5 w-5 text-white" /></span>
+        <span className="min-w-0"><span className="block text-sm font-bold">Ask anything...</span><span className="block text-[11px] text-brand-muted truncate">Get insights, track spending, and roast my habits</span></span>
+        <ChevronRight className="h-4 w-4 text-brand-muted ml-auto shrink-0" />
+      </button>
 
       <div className="grid grid-cols-2 gap-3 fade-up fade-up-2">
         <button onClick={onGoLedger} className="btn-primary rounded-2xl py-3.5 text-xs font-bold flex items-center justify-center gap-1.5"><Plus className="h-4 w-4" />Add transaction</button>
@@ -88,7 +96,7 @@ export default function DashboardView({ profile, transactions, bills, goals, unr
           <button onClick={check} disabled={!extractAmount(q)} className="btn-primary rounded-full px-5 text-xs font-bold">Check</button>
         </div>
         {res && (
-          <div className={`scale-in rounded-2xl p-3.5 text-xs leading-relaxed ${res.verdict === "yes" ? "bg-[rgba(48,209,88,0.14)]" : res.verdict === "tight" ? "bg-[rgba(255,159,10,0.16)]" : "bg-[rgba(255,69,58,0.14)]"}`}>
+          <div className={`scale-in rounded-2xl p-3.5 text-xs leading-relaxed ${res.verdict === "yes" ? "bg-[rgba(48,209,88,0.14)]" : res.verdict === "tight" ? "bg-[rgba(255,159,10,0.16)]" : "bg-[rgba(4,118,208,0.12)]"}`}>
             <p className="font-bold text-sm flex items-center gap-1.5">{res.verdict === "yes" ? <Check className="h-4 w-4 text-brand-mid" /> : <AlertTriangle className="h-4 w-4 text-brand-coral" />}{res.headline}</p>
             <p className="mt-1 text-brand-ink/80">{res.detail}{res.cheque ? " " + res.cheque : ""}</p>
           </div>
@@ -100,8 +108,8 @@ export default function DashboardView({ profile, transactions, bills, goals, unr
         <div className="space-y-2 fade-up fade-up-3">
           <p className="eyebrow">For you</p>
           {tips.map((n, i) => (
-            <div key={i} className={`card p-3.5 flex items-start gap-3 ${n.tone === "warn" ? "!border-[rgba(255,69,58,0.4)]" : ""}`}>
-              <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${n.tone === "warn" ? "bg-[rgba(255,69,58,0.14)]" : n.tone === "good" ? "bg-[rgba(48,209,88,0.14)]" : "bg-brand-lilac"}`}>
+            <div key={i} className={`card p-3.5 flex items-start gap-3 ${n.tone === "warn" ? "!border-[rgba(4,118,208,0.35)]" : ""}`}>
+              <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${n.tone === "warn" ? "bg-[rgba(4,118,208,0.12)]" : n.tone === "good" ? "bg-[rgba(48,209,88,0.14)]" : "bg-brand-lilac"}`}>
                 {n.tone === "warn" ? <AlertTriangle className="h-4 w-4 text-brand-coral" /> : n.tone === "good" ? <ShieldCheck className="h-4 w-4 text-[#30D158]" /> : <Sparkles className="h-4 w-4 text-[#BF5AF2]" />}
               </div>
               <p className="text-xs leading-snug pt-1.5">{n.text}</p>
@@ -131,12 +139,13 @@ export default function DashboardView({ profile, transactions, bills, goals, unr
         {f.hasData ? (
           <div className="card p-4 space-y-3.5">
             {f.categories.slice(0, 7).map(c => (
-              <div key={c.category} className="space-y-1.5">
-                <div className="flex justify-between items-center text-xs">
-                  <span className="font-semibold flex items-center gap-2"><span className="w-7 h-7 rounded-lg flex items-center justify-center text-sm" style={{ background: CATEGORY_COLOR[c.category] || "#2C2C2E" }}>{CATEGORY_EMOJI[c.category] || "📦"}</span>{c.category}</span>
-                  <span className="font-bold">{aed(c.total)}{c.planned ? <span className={`ml-1.5 font-semibold ${c.over! >= 0.2 ? "text-brand-coral" : "text-brand-muted"}`}>/ {fmt(c.planned)} plan</span> : null}</span>
+              <div key={c.category} className="flex items-center gap-3 py-1">
+                <CategoryIcon category={c.category} color={CATEGORY_COLOR[c.category] || "#2C2C2E"} box={36} size={16} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold truncate">{c.category}</p>
+                  <p className="text-[11px] text-brand-muted">{aed(c.total)}{c.planned ? `/${fmt(c.planned)}` : ""}</p>
                 </div>
-                <Progress pct={(c.total / maxCat) * 100} color={CATEGORY_COLOR[c.category]} over={c.over !== undefined && c.over >= 0.2} />
+                <Ring pct={c.planned ? Math.min(100, (c.total / Math.max(1, c.planned)) * 100) : (c.total / maxCat) * 100} size={40} color={c.over !== undefined && c.over >= 0.2 ? "#0476D0" : "#30D158"} />
               </div>
             ))}
             {f.topMerchants.length > 0 && (
@@ -147,7 +156,7 @@ export default function DashboardView({ profile, transactions, bills, goals, unr
             )}
           </div>
         ) : (
-          <EmptyState emoji="🧾" title="Nothing to show yet" body="Upload a bank statement or paste a bank SMS and your real spending shows up here, sorted into categories." action={<button onClick={onGoLedger} className="btn-primary rounded-full px-5 py-2.5 text-xs font-bold">Add my first statement</button>} />
+          <EmptyState icon={<Receipt className="h-8 w-8" strokeWidth={1.5} />} title="Nothing to show yet" body="Upload a bank statement or paste a bank SMS and your real spending shows up here, sorted into categories." action={<button onClick={onGoLedger} className="btn-primary rounded-full px-5 py-2.5 text-xs font-bold">Add my first statement</button>} />
         )}
       </div>
 
@@ -167,13 +176,13 @@ export default function DashboardView({ profile, transactions, bills, goals, unr
       <div className="space-y-2 fade-up">
         <div className="flex items-center justify-between"><p className="eyebrow">Goals</p><button onClick={onGoGoals} className="text-[11px] font-bold text-brand-mid flex items-center">Manage<ChevronRight className="h-3.5 w-3.5" /></button></div>
         {goals.length === 0 ? (
-          <button onClick={onGoGoals} className="w-full card-tint p-4 flex items-center gap-3 text-left"><span className="text-2xl">🎯</span><span><span className="block text-sm font-bold">Set your first goal</span><span className="block text-[11px] text-brand-muted">A trip, a laptop, an emergency fund. We will coach you there.</span></span></button>
+          <button onClick={onGoGoals} className="w-full card-tint p-4 flex items-center gap-3 text-left"><Target className="h-6 w-6 text-brand-bright shrink-0" strokeWidth={1.8} /><span><span className="block text-sm font-bold">Set your first goal</span><span className="block text-[11px] text-brand-muted">A trip, a laptop, an emergency fund. We will coach you there.</span></span></button>
         ) : goals.slice(0, 3).map(g => {
           const left = Math.max(0, g.target - g.saved);
           const months = monthlySave > 0 ? Math.ceil(left / monthlySave) : null;
           return (
             <div key={g.name} className="card p-4 space-y-2">
-              <div className="flex justify-between text-xs"><span className="font-bold">{g.emoji || "🎯"} {g.name}</span><span className="text-brand-muted">{aed(g.saved)} / {aed(g.target)}</span></div>
+              <div className="flex justify-between text-xs"><span className="font-bold flex items-center gap-1.5"><GoalIcon value={g.emoji || "target"} size={12} box={22} />{g.name}</span><span className="text-brand-muted">{aed(g.saved)} / {aed(g.target)}</span></div>
               <Progress pct={g.target ? (g.saved / g.target) * 100 : 0} />
               <p className="text-[11px] text-brand-muted">{left === 0 ? "Goal reached. Well done." : months ? `Putting aside ${aed(monthlySave)} a month gets you there in about ${months} month${months > 1 ? "s" : ""}.` : "Free up some room this month to start saving toward this."}</p>
             </div>

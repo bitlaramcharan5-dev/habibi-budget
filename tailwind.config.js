@@ -20,7 +20,7 @@ module.exports = {
           muted: "var(--muted)",
           gold: "#FFD60A",
           sun: "#FFD60A",
-          coral: "#FF3B30",
+          coral: "#0476D0",
           peach: "rgba(255, 159, 10, 0.16)",
           lilac: "rgba(191, 90, 242, 0.18)"
         }
