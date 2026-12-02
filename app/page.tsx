@@ -16,7 +16,7 @@ import WealthWallView from "@/components/WealthWallView";
 import ProfileView from "@/components/ProfileView";
 import TourModal from "@/components/TourModal";
 import { Sheet } from "@/components/ui";
-import { Home, MessageCircle, Receipt, Target, UserRound, Bell, Sun, Moon} from "lucide-react";
+import { Home, MessageCircle, Target, UserRound, Bell, Sun, Moon, BarChart3} from "lucide-react";
 
 type ActiveTab = "home" | "chat" | "ledger" | "goals" | "profile";
 const LEGACY_COLS = ["id", "full_name", "salary_aed", "tier", "rent_amount", "rent_cheques", "remittance_target", "lifestyle_area", "habibi_score", "payday_day", "loan_emi"];
@@ -197,7 +197,7 @@ export default function Home_() {
   if (!profile) return <OnboardingChat onComplete={handleProfileComplete} />;
 
   const tabs: { id: ActiveTab; label: string; Icon: any }[] = [
-    { id: "home", label: "Home", Icon: Home }, { id: "chat", label: "Chat", Icon: MessageCircle }, { id: "ledger", label: "Ledger", Icon: Receipt },
+    { id: "home", label: "Home", Icon: Home }, { id: "chat", label: "Chat", Icon: MessageCircle }, { id: "ledger", label: "Analytics", Icon: BarChart3 },
     { id: "goals", label: "Goals", Icon: Target }, { id: "profile", label: "Profile", Icon: UserRound }
   ];
 

@@ -182,7 +182,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
     <div className="p-4 space-y-4 max-w-md mx-auto tab-enter">
       <div className="pt-1">
         <p className="eyebrow">Every dirham, sorted</p>
-        <h2 className="font-display text-[28px] font-extrabold tracking-tight mt-1">Ledger</h2>
+        <h2 className="font-display text-[28px] font-extrabold tracking-tight mt-1">Analytics</h2>
       </div>
 
       {lastImport && (
