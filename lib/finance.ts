@@ -166,7 +166,8 @@ export function monthFacts(p: Profile, txs: Tx[], bills: Bill[] = [], today = to
   const fixed = rent.monthly + remittance; // bills are reminders; when they hit the statement they count as spending
   // Salary on file plus side income this month (freelance, bonus, family support). With no salary on file, money that came in counts.
   const sideIncome = rows.filter(isSideIncome).reduce((a, t) => a + Number(t.amount), 0);
-  const income = statedIncome > 0 ? statedIncome + sideIncome : statementIncome;
+  // Profile salary is the source of truth. At 0 (or blank) income is unknown, so callers ask for it instead of inventing a number.
+  const income = statedIncome > 0 ? statedIncome + sideIncome : 0;
   const cashAfterFixed = income - fixed;
   const safeLeft = cashAfterFixed - variable;
   const buffer = income * 0.1;
@@ -230,7 +231,7 @@ export interface ProposedTx { merchant: string; amount: number; category: string
 // Detects "add/log this expense" requests. Returns a proposal only; nothing is ever saved from here.
 export function parseProposal(text: string, today = todayISO()): { intent: boolean; proposal?: ProposedTx; problem?: string } {
   const t = String(text);
-  const intent = /\b(add|log|record|note down|save|enter|put)\b[^.?!]*\b(expense|spend|spent|purchase|payment|income|salary|transaction|bought|paid)\b|\bi (just )?(spent|paid|bought|received|earned|got paid)\b|\b(add|log|record) (a |an )?[a-z ]{2,20}(expense|income|purchase)\b/i.test(t);
+  const intent = /\b(add|log|record|note down|save|enter|put)\b[^.?!]*\b(expense|spend|spent|purchase|payment|income|salary|transaction|bought|paid)\b|\bi (just )?(spent|paid|bought|received|earned|got paid)\b|\b(add|log|record) (a |an )?[a-z ]{2,20}(expense|income|purchase)\b|\b(update|write|put|add)\b[^.?!]*\b(ledger|records?|books|transactions)\b|\bmark\b[^.?!]*\b(paid|as paid)\b|\b(log|save|record|add) it\b|\bi (just )?(gave|handed|transferred|sent)\b[^.?!]*\d/i.test(t);
   if (!intent) return { intent: false };
   if (hasAbsurdAmount(t)) return { intent: true, problem: "That amount looks wrong. Tell me the real amount in AED." };
   const amt = extractAmount(t);
@@ -239,6 +240,7 @@ export function parseProposal(text: string, today = todayISO()): { intent: boole
   let merchant = "";
   const at = t.match(/\b(?:at|on|from|to)\s+([A-Za-z][\w&'.-]*(?:\s+[A-Za-z][\w&'.-]*){0,2}?)(?=\s+(?:today|yesterday|for|of|with|aed|dhs?)\b|[.,!?]|$)/i);
   if (at && !/^(aed|dhs?|my|the|a|an)$/i.test(at[1])) merchant = at[1];
+  if (!merchant) { const fr = t.match(/\bfor\s+(?:the |a |an |my )?([A-Za-z][\w&'.-]*)/i); if (fr && !/^(me|you|it|that|this|now|today|yesterday|aed|dhs?|dirhams?)$/i.test(fr[1])) merchant = fr[1]; }
   if (!merchant) { const ex = t.match(/\b(?:a|an|my)?\s*([a-z]{3,15})\s+(?:expense|purchase|payment|spend)\b/i); if (ex && !/^(new|an?|the|my|this|that|small|big)$/i.test(ex[1])) merchant = ex[1]; }
   if (!merchant && kind === "income") merchant = /freelance/i.test(t) ? "Freelance" : /salary/i.test(t) ? "Salary" : "Income";
   merchant = merchant.trim();

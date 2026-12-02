@@ -20,7 +20,7 @@ export default function DashboardView({ profile, transactions, bills, goals, unr
   const [q, setQ] = useState("");
   const [res, setRes] = useState<ReturnType<typeof canAfford> | null>(null);
   const firstName = (profile.full_name || "there").split(" ")[0];
-  const netFlow = f.statedIncome - f.spentTotal;
+  const netFlow = f.income - f.spentTotal;
   const score = habibiScore(profile, transactions, bills);
   const maxCat = Math.max(1, ...f.categories.map(c => Math.max(c.total, c.planned || 0)));
   const monthlySave = Math.max(0, f.safeLeft > 0 ? Math.round(f.safeLeft * 0.3) : 0);
@@ -64,12 +64,19 @@ export default function DashboardView({ profile, transactions, bills, goals, unr
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-white/65">Left to spend this month</p>
           <p className="text-[11px] text-white/55">{new Date().toLocaleDateString("en-AE", { month: "short", year: "numeric" })}</p>
         </div>
+        {f.income <= 0 ? (
+          <div className="space-y-2">
+            <h2 className="font-display text-2xl leading-tight font-extrabold tracking-tight">Add your income to see what is left</h2>
+            <p className="text-[11px] text-white/70">There is no {info.incomeLabel.toLowerCase()} on file, so I cannot work out what is left to spend. Add it in Profile.</p>
+          </div>
+        ) : (<>
         <h2 className="font-display text-[44px] leading-none font-extrabold tracking-tight"><span className="text-xl font-bold text-white/70 mr-1.5">AED</span><CountUp value={Math.round(f.safeLeft)} /></h2>
         <p className="text-[11px] text-white/70">After rent ({aed(f.rentMonthly)}/month){f.remittance ? " and money sent home" : ""}. {f.safeLeft > 0 ? `About ${aed(f.dailySafe)} a day.` : "You are over for this month."}</p>
         <div className="pt-1">
           <Progress pct={Math.min(100, (f.spentTotal / Math.max(1, f.statedIncome)) * 100)} over={f.spentTotal > f.statedIncome} />
           <div className="flex justify-between text-[10px] text-white/55 mt-1.5"><span>{Math.round((f.spentTotal / Math.max(1, f.statedIncome)) * 100)}% of {info.incomeLabel.toLowerCase()} spent</span><span>{f.month}</span></div>
         </div>
+        </>)}
         <div className="grid grid-cols-3 gap-2 pt-3 mt-1 border-t border-white/15 text-xs">
           <div><p className="text-white/55">{info.incomeLabel.split(" ").pop()}</p><p className="font-bold text-[#30D158]">{aed(f.statedIncome)}</p></div>
           <div><p className="text-white/55">Spent</p><p className="font-bold text-[#0476D0]">{aed(f.spentTotal)}</p></div>

@@ -30,6 +30,8 @@ function cleanReply(raw: string, first: boolean, allowed: string | null): string
   return t.trim();
 }
 
+const CLAIMS_WRITE = /\b(i('| ha)?ve|i|just|successfully)\s+(added|logged|recorded|saved|noted|marked|updated|entered)\b|\b(added|logged|recorded|saved|marked|updated|entered|noted)\b[^.!?\n]{0,40}\b(to|in|on) (your|the|my) (ledger|records?|books|transactions|list)\b|\b(marked|noted)\b[^.!?\n]{0,30}\b(as )?paid\b|\b(expense|payment|transaction|rent)\b[^.!?\n]{0,40}\b(added|logged|recorded|saved|marked|updated)\b|\b(added|logged|recorded|saved) (it|that|this|the (expense|transaction|payment))\b|\bit'?s (been )?(added|logged|saved|recorded)\b/i;
+
 function flavor(verdict: string, slang: string | null): string {
   const s = slang ? `, ${slang}` : "";
   if (verdict === "yes") return `Go for it${s}.`;
@@ -141,7 +143,7 @@ export async function POST(req: NextRequest) {
     }
     let reply = cleanReply(out, first, slang);
     // The chat cannot write. Never let the model claim it saved something.
-    if (/\b(i('| ha)?ve|i|just|successfully)\s+(added|logged|recorded|saved|noted)\b|\b(added|logged|recorded|saved) (it|that|this|the (expense|transaction|payment))\b|\bit'?s (been )?(added|logged|saved)\b/i.test(reply)) {
+    if (CLAIMS_WRITE.test(reply)) {
       reply = "I cannot save anything from a plain answer. To add an expense, tell me the amount and the merchant, for example: add dinner 85 AED. I will show a card to confirm before anything is saved.";
     }
     if (!reply) {
