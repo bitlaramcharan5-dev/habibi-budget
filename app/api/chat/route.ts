@@ -1,13 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Groq } from "groq-sdk";
+import { groqCreate, hasGroqKey } from "@/lib/groqPool";
 import { AGENTS, STYLE_RULES, pickAgent } from "@/lib/agents";
 import { Profile, Tx, Bill, factsBlock, canAfford, extractAmount, hasAbsurdAmount, parseProposal, spendOf, rentFacts, monthFacts, personaInfo, aed, normalizeCategory, monthLabel, prettyDate, aed2, detectCurrency, round2 } from "@/lib/finance";
 
 export const maxDuration = 60;
 
-function getGroq(): Groq {
-  return new Groq({ apiKey: process.env.GROQ_API_KEY, timeout: 40000 } as any);
-}
 
 const PRIMARY_MODEL = process.env.GROQ_CHAT_MODEL || "openai/gpt-oss-120b";
 const FALLBACK_MODEL = process.env.GROQ_CHAT_MODEL_FALLBACK || "qwen/qwen3.8-27b";
@@ -205,7 +202,7 @@ export async function POST(req: NextRequest) {
     }
 
     // ---- Everything else: the model phrases an answer from FACTS. ----
-    if (!process.env.GROQ_API_KEY) return NextResponse.json({ error: "The AI is not set up on the server yet." }, { status: 500 });
+    if (!hasGroqKey()) return NextResponse.json({ error: "The AI is not set up on the server yet." }, { status: 500 });
 
     const key = pickAgent(message, body.activeAgent);
     const agent = AGENTS[key];
@@ -220,7 +217,7 @@ export async function POST(req: NextRequest) {
     const run = async (model: string) => {
       const args: any = { model, messages, temperature: 0.6, max_tokens: 400 };
       if (/gpt-oss/.test(model)) args.reasoning_effort = "low";
-      const c = await getGroq().chat.completions.create(args);
+      const c = await groqCreate(args, 40000);
       return c.choices[0]?.message?.content || "";
     };
     let out = "";

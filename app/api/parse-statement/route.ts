@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Groq } from "groq-sdk";
+import { groqCreate, hasGroqKey } from "@/lib/groqPool";
 import { CATEGORIES, normalizeCategory } from "@/lib/categories";
 
-function getGroq(): Groq {
-  return new Groq({ apiKey: process.env.GROQ_API_KEY });
-}
 
 // Verified live on this key 2026-11-28 (llama3-8b-8192 from the blueprint is decommissioned).
 const PRIMARY_MODEL = process.env.GROQ_PARSE_MODEL || "qwen/qwen3.8-27b";
@@ -65,7 +62,7 @@ function chunkContent(content: string, size: number): string[] {
 }
 
 async function callModel(model: string, system: string, user: string): Promise<string> {
-  const completion = await getGroq().chat.completions.create({
+  const completion = await groqCreate({
     model,
     messages: [
       { role: "system", content: system },
@@ -88,7 +85,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "That file is empty or unreadable. Use a CSV, Excel or text-based PDF statement, or paste the SMS text." }, { status: 422 });
     }
 
-    if (!process.env.GROQ_API_KEY) {
+    if (!hasGroqKey()) {
       return NextResponse.json({ error: "GROQ_API_KEY is not configured on the server." }, { status: 500 });
     }
     const prompt = `
