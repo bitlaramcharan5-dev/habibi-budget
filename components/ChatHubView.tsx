@@ -126,13 +126,13 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
   const lastAi = [...messages].reverse().find(m => m.sender === "ai");
 
   return (
-    <div className={`flex flex-col h-[calc(100vh-96px)] transition-colors duration-500 ${roast ? "bg-[rgba(255,69,58,0.08)]" : ""}`}>
+    <div className={`flex flex-col h-[calc(100vh-96px)] transition-colors duration-500 ${roast ? "bg-[rgba(4,118,208,0.08)]" : ""}`}>
       <div className="px-4 py-3 bg-[var(--nav)] backdrop-blur-xl border-b border-brand-line flex justify-between items-center sticky top-0 z-10">
         <div className="flex items-center gap-2.5">
           <Mascot size={38} />
           <div><p className="font-display font-extrabold text-sm leading-none">Habibi</p><p className="text-[10px] text-brand-muted mt-1">{roast ? "Roast mode" : "Your money buddy"}</p></div>
         </div>
-        <button onClick={() => setRoast(!roast)} aria-pressed={roast} className={`flex items-center gap-1.5 px-3 py-2 rounded-full border text-[11px] font-bold ${roast ? "bg-brand-coral text-white border-brand-coral" : "bg-[var(--card)] border-brand-line"}`}>
+        <button onClick={() => setRoast(!roast)} aria-pressed={roast} className={`flex items-center gap-1.5 px-3 py-2 rounded-full border text-[11px] font-bold ${roast ? "bg-brand-bright text-white border-brand-bright" : "bg-[var(--card)] border-brand-line"}`}>
           <Flame className="h-3.5 w-3.5" />Roast mode
         </button>
       </div>
@@ -169,7 +169,7 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
           <div key={m.id} className={`flex items-end gap-2 fade-up ${m.sender === "user" ? "flex-row-reverse" : ""}`}>
             {m.sender === "ai" && <div className="shrink-0"><Mascot size={28} /></div>}
             <div className="max-w-[82%]">
-              <div className={`px-4 py-3 rounded-3xl text-sm leading-relaxed whitespace-pre-wrap ${m.sender === "user" ? "bg-[#0A84FF] text-white rounded-br-lg font-medium" : roast ? "bg-[var(--card)] border border-[rgba(255,59,48,0.45)] rounded-bl-lg" : "card rounded-bl-lg"}`}>{m.text}</div>
+              <div className={`px-4 py-3 rounded-3xl text-sm leading-relaxed whitespace-pre-wrap ${m.sender === "user" ? "bg-brand-bright text-white rounded-br-lg font-medium" : roast ? "bg-[var(--card)] border border-[rgba(4,118,208,0.45)] rounded-bl-lg" : "card rounded-bl-lg"}`}>{m.text}</div>
               {m.sender === "ai" && m.agent && m.agent !== "ORCHESTRATOR" && !m.failed && <p className="text-[10px] text-brand-muted mt-1 ml-2">via {AGENTS[m.agent].name}</p>}
               {m.failed && <button onClick={retry} className="mt-1.5 ml-1 chip px-3 py-1.5 text-[11px] font-bold flex items-center gap-1"><RotateCcw className="h-3 w-3" />Try again</button>}
             </div>
@@ -193,7 +193,7 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
       <div className="p-3 border-t border-brand-line bg-[var(--nav)] backdrop-blur-xl">
         <div className="flex items-center gap-2">
           <input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === "Enter" && send(input)} placeholder={roast ? "Say something, if you dare" : "Message Habibi"} className="flex-1 input-soft rounded-full px-5 py-3.5 text-sm" aria-label="Message" />
-          <button onClick={() => send(input)} disabled={!input.trim() || loading} className={`w-12 h-12 rounded-full flex items-center justify-center ${roast ? "bg-brand-coral text-white" : "btn-primary"}`} aria-label="Send"><Send className="h-4 w-4" /></button>
+          <button onClick={() => send(input)} disabled={!input.trim() || loading} className={`w-12 h-12 rounded-full flex items-center justify-center btn-primary`} aria-label="Send"><Send className="h-4 w-4" /></button>
         </div>
         <p className="text-[10px] text-brand-muted text-center mt-2">AI can make mistakes. Educational guidance, not financial advice.</p>
       </div>
