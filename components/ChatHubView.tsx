@@ -207,7 +207,7 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
             <div className="max-w-[82%]">
               {m.text && <div className={`px-4 py-3 rounded-3xl text-sm leading-relaxed whitespace-pre-wrap ${m.sender === "user" ? "bg-brand-bright text-white rounded-br-lg font-medium" : roast ? "bg-[var(--card)] border border-[rgba(4,118,208,0.45)] rounded-bl-lg" : "card rounded-bl-lg"}`}>{m.text}</div>}
               {m.proposal && (
-                <div className="card rounded-2xl mt-2 p-4 space-y-3" data-testid="confirm-card">
+                <div className="card rounded-2xl mt-2 p-4 space-y-3 min-w-[17rem]" data-testid="confirm-card">
                   <p className="text-[10px] uppercase tracking-wide text-brand-muted font-semibold">{m.proposal.kind === "income" ? "Proposed income" : m.proposal.kind === "goal" ? "Proposed goal" : m.proposal.kind === "bill" ? "Proposed reminder" : "Proposed expense"}</p>
                   <div className="flex items-baseline justify-between gap-3"><p className="font-display font-extrabold text-base">{m.proposal.merchant}</p><p className="font-display font-extrabold text-base">{m.proposal.kind === "goal" ? "" : m.proposal.kind === "bill" ? "" : m.proposal.kind === "income" ? "+" : "-"}{m.proposal.kind === "bill" && !m.proposal.amount ? "Amount not set" : aed2(m.proposal.amount)}</p></div>
                   <p className="text-[11px] text-brand-muted">{m.proposal.kind === "goal" ? "Savings goal, target amount" : m.proposal.kind === "bill" ? `Due on day ${m.proposal.billDay} of each month` : `${m.proposal.category} - ${prettyDate(m.proposal.date)}`}</p>
