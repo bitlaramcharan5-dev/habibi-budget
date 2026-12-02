@@ -2,10 +2,11 @@
 import type { Bill } from "./finance";
 
 export interface Goal { name: string; target: number; saved: number; emoji?: string }
+export interface Budget { category: string; limit: number }
 export interface NotifPrefs { rent: boolean; bills: boolean; subscriptions: boolean; goals: boolean; nudges: boolean }
 export interface InboxItem { id: string; kind: keyof NotifPrefs; title: string; body: string; at: string; read: boolean }
 
-const K = { bills: "habibi_bills", goals: "habibi_sprints", prefs: "habibi_notif_prefs", inbox: "habibi_inbox", sent: "habibi_notified" };
+const K = { bills: "habibi_bills", goals: "habibi_sprints", prefs: "habibi_notif_prefs", inbox: "habibi_inbox", sent: "habibi_notified", budgets: "habibi_budgets", budgetsNext: "habibi_budgets_next", budgetMonth: "habibi_budget_month" };
 
 function get<T>(key: string, fallback: T): T {
   try { const r = window.localStorage.getItem(key); return r ? (JSON.parse(r) as T) : fallback; } catch { return fallback; }
@@ -17,6 +18,12 @@ export const extras = {
   saveBills: (b: Bill[]) => set(K.bills, b),
   goals: (): Goal[] => get<Goal[]>(K.goals, []),
   saveGoals: (g: Goal[]) => set(K.goals, g),
+  budgets: (): Budget[] => get<Budget[]>(K.budgets, []),
+  saveBudgets: (b: Budget[]) => set(K.budgets, b),
+  budgetsNext: (): Budget[] => get<Budget[]>(K.budgetsNext, []),
+  saveBudgetsNext: (b: Budget[]) => set(K.budgetsNext, b),
+  budgetMonth: (): string => get<string>(K.budgetMonth, ""),
+  saveBudgetMonth: (m: string) => set(K.budgetMonth, m),
   prefs: (): NotifPrefs => ({ rent: true, bills: true, subscriptions: true, goals: true, nudges: true, ...get<Partial<NotifPrefs>>(K.prefs, {}) }),
   savePrefs: (p: NotifPrefs) => set(K.prefs, p),
   inbox: (): InboxItem[] => get<InboxItem[]>(K.inbox, []),

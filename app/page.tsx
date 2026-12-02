@@ -3,7 +3,9 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { demoStore } from "@/lib/storage";
-import { extras, Goal, InboxItem } from "@/lib/extras";
+import { extras, Goal, InboxItem, Budget } from "@/lib/extras";
+import { readCloud, writeCloud } from "@/lib/cloud";
+import { rollBudgets } from "@/lib/budget";
 import { runReminders } from "@/lib/reminders";
 import { Bill, normalizeCategory, isIncome, spendOf } from "@/lib/finance";
 import { loadLearned, learnCategory, merchantKey, Learned } from "@/lib/categories";
@@ -94,12 +96,14 @@ export default function Home_() {
   }, [demoMode]);
 
   const [goals, setGoals] = useState<Goal[]>([]);
+  const [budgets, setBudgets] = useState<Budget[]>([]);
+  const [budgetsNext, setBudgetsNext] = useState<Budget[]>([]);
   const [learned, setLearned] = useState<Learned>({});
   const [inbox, setInbox] = useState<InboxItem[]>([]);
   const [showInbox, setShowInbox] = useState(false);
   const [lastImport, setLastImport] = useState<ImportSummary | null>(null);
 
-  const loadExtras = () => { setBills(extras.bills()); setGoals(extras.goals()); setLearned(loadLearned()); setInbox(extras.inbox()); };
+  const loadExtras = () => { setBills(extras.bills()); setGoals(extras.goals()); setBudgets(extras.budgets()); setBudgetsNext(extras.budgetsNext()); setLearned(loadLearned()); setInbox(extras.inbox()); };
   const withExtra = (p: any) => { try { return { ...p, ...JSON.parse(localStorage.getItem(EXTRA_KEY) || "{}") }; } catch { return p; } };
 
   const fetchData = useCallback(async () => {
@@ -113,6 +117,27 @@ export default function Home_() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { if (demoStore.isDemo()) loadDemo(); else setNeedsAuth(true); setLoading(false); return; }
     setNeedsAuth(false); setUserId(user.id); setEmail(user.email || null);
+    // Goals, bills and budgets follow the account. Use the saved copy when there is one;
+    // otherwise move what this device already holds up to the account (one-time migration).
+    {
+      const cloud = readCloud(user); const up: any = {};
+      const pick = <T,>(key: "goals" | "bills" | "budgets" | "budgetsNext", local: T[], save: (v: T[]) => void, set: (v: T[]) => void) => {
+        const c = (cloud as any)[key];
+        if (Array.isArray(c)) { save(c); set(c); } else if (local.length) up[key] = local;
+      };
+      pick<Goal>("goals", extras.goals(), extras.saveGoals, setGoals);
+      pick<Bill>("bills", extras.bills(), extras.saveBills, setBills);
+      pick<Budget>("budgets", extras.budgets(), extras.saveBudgets, setBudgets);
+      pick<Budget>("budgetsNext", extras.budgetsNext(), extras.saveBudgetsNext, setBudgetsNext);
+      const stored = cloud.budgetMonth || extras.budgetMonth();
+      const roll = rollBudgets(Array.isArray(cloud.budgets) ? cloud.budgets : extras.budgets(), Array.isArray(cloud.budgetsNext) ? cloud.budgetsNext : extras.budgetsNext(), stored);
+      if (roll.changed) {
+        extras.saveBudgets(roll.budgets); extras.saveBudgetsNext(roll.next); extras.saveBudgetMonth(roll.month);
+        setBudgets(roll.budgets); setBudgetsNext(roll.next);
+        up.budgets = roll.budgets; up.budgetsNext = roll.next; up.budgetMonth = roll.month;
+      }
+      if (Object.keys(up).length) writeCloud(up);
+    }
     const { data: prof } = await supabase.from("profiles").select("*").eq("id", user.id).single();
     if (prof) {
       setProfile(withExtra(prof));
@@ -130,7 +155,7 @@ export default function Home_() {
   useEffect(() => {
     fetchData();
     if (isSupabaseConfigured) {
-      const { data: { subscription } } = supabase.auth.onAuthStateChange(() => fetchData());
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => { if (event === "USER_UPDATED" || event === "TOKEN_REFRESHED") return; fetchData(); });
       return () => subscription.unsubscribe();
     }
   }, [fetchData]);
@@ -270,7 +295,11 @@ export default function Home_() {
         {activeTab === "home" && <DashboardView profile={profile} transactions={transactions} bills={bills} goals={goals} unread={unread} onBell={openInbox} onGoLedger={() => setActiveTab("ledger")} onGoGoals={() => setActiveTab("goals")} onGoChat={() => setActiveTab("chat")} onOpenTour={() => setShowTour(true)} showTourCard={tourCard} onDismissTour={closeTour} dark={dark} onToggleTheme={toggleTheme} />}
         {activeTab === "chat" && <ChatHubView userProfile={profile} transactions={transactions} bills={bills} learned={learned} userId={userId} demoMode={demoMode} />}
         {activeTab === "ledger" && <LedgerView onImportComplete={handleImportComplete} transactions={transactions} onAdd={handleAdd} onDelete={handleDelete} onEdit={handleEdit} onRecategorize={handleRecategorize} lastImport={lastImport} onGoChat={() => setActiveTab("chat")} />}
-        {activeTab === "goals" && <WealthWallView goals={goals} bills={bills} onGoals={g => { setGoals(g); extras.saveGoals(g); }} onBills={b => { setBills(b); extras.saveBills(b); }} />}
+        {activeTab === "goals" && <WealthWallView goals={goals} bills={bills} budgets={budgets} budgetsNext={budgetsNext} transactions={transactions} profile={profile} onGoChat={() => setActiveTab("chat")}
+          onGoals={g => { setGoals(g); extras.saveGoals(g); if (!demoMode) writeCloud({ goals: g }); }}
+          onBills={b => { setBills(b); extras.saveBills(b); if (!demoMode) writeCloud({ bills: b }); }}
+          onBudgets={b => { setBudgets(b); extras.saveBudgets(b); if (!demoMode) writeCloud({ budgets: b }); }}
+          onBudgetsNext={b => { setBudgetsNext(b); extras.saveBudgetsNext(b); if (!demoMode) writeCloud({ budgetsNext: b }); }} />}
         {activeTab === "profile" && <ProfileView profile={profile} email={email} demoMode={demoMode} onSignOut={handleSignOut} onOpenTour={() => setShowTour(true)} onUpdate={handleProfileUpdate} dark={dark} onToggleTheme={toggleTheme} />}
       </div>
       </div>
