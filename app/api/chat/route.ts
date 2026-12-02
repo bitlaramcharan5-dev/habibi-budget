@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Groq } from "groq-sdk";
 import { AGENTS, STYLE_RULES, pickAgent } from "@/lib/agents";
-import { Profile, Tx, Bill, factsBlock, canAfford, extractAmount, rentFacts, monthFacts, personaInfo, aed, normalizeCategory } from "@/lib/finance";
+import { Profile, Tx, Bill, factsBlock, canAfford, extractAmount, hasAbsurdAmount, parseProposal, spendOf, rentFacts, monthFacts, personaInfo, aed, normalizeCategory } from "@/lib/finance";
 
 export const maxDuration = 60;
 
@@ -70,10 +70,36 @@ export async function POST(req: NextRequest) {
     const m = message.toLowerCase();
 
     // ---- Answers the code can give exactly. The model never touches these numbers. ----
+    // Add requests: the chat never writes. It proposes, and the user taps to confirm on screen.
+    const pr = parseProposal(message);
+    if (pr.intent) {
+      if (!pr.proposal) return NextResponse.json({ reply: `${hello}${pr.problem}`, agent: "ORCHESTRATOR", chips: ["Add dinner 85 AED"] });
+      const p0 = pr.proposal;
+      return NextResponse.json({ reply: `${hello}Nothing is saved yet. Check the details below and tap Confirm to add it.`, agent: "ORCHESTRATOR", proposal: p0, chips: [] });
+    }
+    const MONTHS = ["january","february","march","april","may","june","july","august","september","october","november","december"];
+    const mm = m.match(/\b(january|february|march|april|may|june|july|august|september|october|november|december)\b(?:\s+(\d{4}))?/);
+    if (mm && /spen[dt]|spending|money go|expense|category|how much|total/.test(m)) {
+      const idx = MONTHS.indexOf(mm[1]);
+      const yrs = Array.from(new Set(txs.map(t => t.date.slice(0, 4)).filter(Boolean))).sort().reverse();
+      const yr = mm[2] || (txs.find(t => Number(t.date.slice(5, 7)) === idx + 1)?.date.slice(0, 4)) || yrs[0] || String(new Date().getFullYear());
+      const key = `${yr}-${String(idx + 1).padStart(2, "0")}`;
+      const rows = txs.filter(t => t.date.slice(0, 7) === key);
+      const label = mm[1].charAt(0).toUpperCase() + mm[1].slice(1);
+      if (!rows.length) return NextResponse.json({ reply: `${hello}I have no data for ${label}. Upload that month's statement in Ledger and I will break it down.`, agent: "ANALYST", chips: chipsFor("spend", { hasRent: r.hasRent, hasData: f.hasData }) });
+      const tot = rows.reduce((a, t) => a + spendOf(t), 0);
+      const byC: Record<string, number> = {};
+      for (const t of rows) { const s0 = spendOf(t); if (s0) byC[t.category] = (byC[t.category] || 0) + s0; }
+      const top = Object.entries(byC).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, v]) => `${c} ${aed(v)}`).join(", ");
+      return NextResponse.json({ reply: `${hello}You spent ${aed(tot)} in ${label}. Biggest categories: ${top || "none"}.`, agent: "ANALYST", chips: chipsFor("spend", { hasRent: r.hasRent, hasData: true }) });
+    }
     if (/afford|(?<!how )(?<!what )can i (buy|get|splurge|spend (aed )?\d)|should i (buy|get|spend (aed )?\d)|worth (it|buying)|ok to (buy|spend)|enough (money )?(for|to)/.test(m)) {
+      if (hasAbsurdAmount(message)) return NextResponse.json({ reply: `${hello}That amount looks wrong. Tell me a real amount in AED.`, agent: "ORCHESTRATOR", chips: ["Can I afford 500 AED?"] });
+      if (/\b0+(\.0+)?\s*(aed|dhs?|dirhams?)?\b/i.test(message.replace(/,/g, "").replace(/\d*[1-9]\d*/g, "")) && !extractAmount(message)) return NextResponse.json({ reply: `${hello}An amount of zero cannot be checked. Give me an amount above zero in AED.`, agent: "ORCHESTRATOR", chips: ["Can I afford 500 AED?"] });
       const amt = extractAmount(message);
       if (!amt) return NextResponse.json({ reply: `${hello}How much is it, in AED? I will check it against what is left this month.`, agent: "ORCHESTRATOR", chips: ["Can I afford 500 AED?", "Can I afford 2,500 AED?", "Can I afford 100 AED?"] });
       const a = canAfford(profile, txs, amt, bills);
+      if (a.verdict === "unknown") return NextResponse.json({ reply: `${hello}${a.detail}`, agent: "ORCHESTRATOR", chips: ["My salary is 8,000 AED", "How do I add a statement?"] });
       const reply = `${hello}${a.headline}. ${a.detail}${a.cheque ? " " + a.cheque : ""} ${flavor(a.verdict, slang)}`;
       return NextResponse.json({ reply, agent: pickAgent(message, body.activeAgent), chips: chipsFor("afford", { hasRent: r.hasRent, hasData: f.hasData }), verdict: a.verdict });
     }
@@ -114,6 +140,10 @@ export async function POST(req: NextRequest) {
       try { out = await run(model); if (out && cleanReply(out, first, slang).length > 1) break; } catch (e: any) { lastErr = e; await new Promise(r2 => setTimeout(r2, 600)); }
     }
     let reply = cleanReply(out, first, slang);
+    // The chat cannot write. Never let the model claim it saved something.
+    if (/\b(i('| ha)?ve|i|just|successfully)\s+(added|logged|recorded|saved|noted)\b|\b(added|logged|recorded|saved) (it|that|this|the (expense|transaction|payment))\b|\bit'?s (been )?(added|logged|saved)\b/i.test(reply)) {
+      reply = "I cannot save anything from a plain answer. To add an expense, tell me the amount and the merchant, for example: add dinner 85 AED. I will show a card to confirm before anything is saved.";
+    }
     if (!reply) {
       console.warn("chat failed:", lastErr?.message);
       return NextResponse.json({ error: "The AI is waking up. Try again in a few seconds." }, { status: 503 });

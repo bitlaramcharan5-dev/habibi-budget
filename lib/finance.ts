@@ -40,6 +40,9 @@ export type { Learned };
 
 const INCOME_CATS = /^(salary|freelance & side income|bonus|refunds & cashback|family support received|other income|income|refund|deposit|credited)$/i;
 export const isIncome = (t: Tx) => Number(t.amount) > 0 && (INCOME_CATS.test(String(t.category || "")) || /salary|payroll|refund|cashback/i.test(String(t.merchant || "")));
+const SIDE_INCOME_CATS = /^(freelance & side income|bonus|family support received|other income|income|deposit|credited)$/i;
+export const isSideIncome = (t: Tx) => Number(t.amount) > 0 && SIDE_INCOME_CATS.test(String(t.category || "")) && !/salary|payroll/i.test(String(t.merchant || ""));
+export const MAX_AMOUNT = 10000000;
 export const spendOf = (t: Tx) => (isIncome(t) ? 0 : Math.abs(Number(t.amount) || 0));
 
 // ---------- dates ----------
@@ -161,7 +164,9 @@ export function monthFacts(p: Profile, txs: Tx[], bills: Bill[] = [], today = to
   const info = personaInfo(p);
   // Fixed commitments are budgeted monthly: a rent cheque is spread over the months it covers.
   const fixed = rent.monthly + remittance; // bills are reminders; when they hit the statement they count as spending
-  const income = statedIncome;
+  // Salary on file plus side income this month (freelance, bonus, family support). With no salary on file, money that came in counts.
+  const sideIncome = rows.filter(isSideIncome).reduce((a, t) => a + Number(t.amount), 0);
+  const income = statedIncome > 0 ? statedIncome + sideIncome : statementIncome;
   const cashAfterFixed = income - fixed;
   const safeLeft = cashAfterFixed - variable;
   const buffer = income * 0.1;
@@ -182,7 +187,7 @@ export function monthFacts(p: Profile, txs: Tx[], bills: Bill[] = [], today = to
 }
 
 // ---------- can I afford this? One function, one answer, everywhere ----------
-export type Verdict = "yes" | "tight" | "no";
+export type Verdict = "yes" | "tight" | "no" | "unknown";
 export interface Afford { verdict: Verdict; amount: number; safeLeft: number; afterPurchase: number; headline: string; detail: string; cheque?: string }
 
 export function canAfford(p: Profile, txs: Tx[], amount: number, bills: Bill[] = [], today = todayISO()): Afford {
@@ -190,13 +195,16 @@ export function canAfford(p: Profile, txs: Tx[], amount: number, bills: Bill[] =
   const rent = rentFacts(p, today);
   const after = f.safeLeft - amount;
   let verdict: Verdict;
-  if (f.income <= 0) verdict = "tight";
+  if (f.income <= 0) verdict = "unknown";
   else if (after >= f.buffer && amount <= f.safeLeft * 0.5) verdict = "yes";
   else if (after >= 0) verdict = "tight";
   else verdict = "no";
   let cheque: string | undefined;
   if (rent.hasRent && rent.daysToNext !== null && rent.daysToNext <= 45) {
     cheque = `Your next rent cheque of ${aed(rent.perCheque)} is due in ${rent.daysToNext} days${rent.estimated ? " (estimated date)" : ""}. Rent is already counted at ${aed(rent.monthly)} a month.`;
+  }
+  if (verdict === "unknown") {
+    return { verdict, amount, safeLeft: f.safeLeft, afterPurchase: after, headline: "I cannot check this yet", detail: "There is no salary or income on file, so I cannot tell what is left this month. Tell me your monthly income, or add it in Profile, and I will check " + aed(amount) + " properly.", cheque };
   }
   const headline = verdict === "yes" ? `Yes, ${aed(amount)} fits` : verdict === "tight" ? `Tight, but ${aed(amount)} is doable` : `Not this month: ${aed(amount)} is too much`;
   const detail = `After rent (${aed(rent.monthly)}/month) and remittance, you have ${aed(Math.max(0, f.safeLeft))} left this month. After this you would have ${after >= 0 ? aed(after) : "-" + aed(-after)}.`;
@@ -208,7 +216,39 @@ export function extractAmount(text: string): number | null {
   if (!m) return null;
   let n = parseFloat(m[1]);
   if (m[2]) n *= 1000;
-  return n > 0 ? n : null;
+  return n > 0 && n <= MAX_AMOUNT ? n : null;
+}
+
+export function hasAbsurdAmount(text: string): boolean {
+  const m = String(text).replace(/,/g, "").match(/(\d+(?:\.\d+)?)\s*(k)?/i);
+  if (!m) return false;
+  const n = parseFloat(m[1]) * (m[2] ? 1000 : 1);
+  return n > MAX_AMOUNT;
+}
+
+export interface ProposedTx { merchant: string; amount: number; category: string; date: string; kind: "expense" | "income" }
+// Detects "add/log this expense" requests. Returns a proposal only; nothing is ever saved from here.
+export function parseProposal(text: string, today = todayISO()): { intent: boolean; proposal?: ProposedTx; problem?: string } {
+  const t = String(text);
+  const intent = /\b(add|log|record|note down|save|enter|put)\b[^.?!]*\b(expense|spend|spent|purchase|payment|income|salary|transaction|bought|paid)\b|\bi (just )?(spent|paid|bought|received|earned|got paid)\b|\b(add|log|record) (a |an )?[a-z ]{2,20}(expense|income|purchase)\b/i.test(t);
+  if (!intent) return { intent: false };
+  if (hasAbsurdAmount(t)) return { intent: true, problem: "That amount looks wrong. Tell me the real amount in AED." };
+  const amt = extractAmount(t);
+  if (!amt) return { intent: true, problem: "How much was it, in AED? I need an amount above zero." };
+  const kind: "expense" | "income" = /\b(salary|income|received|earned|got paid|freelance|bonus|refund)\b/i.test(t) && !/\b(spent|bought|expense)\b/i.test(t) ? "income" : "expense";
+  let merchant = "";
+  const at = t.match(/\b(?:at|on|from|to)\s+([A-Za-z][\w&'.-]*(?:\s+[A-Za-z][\w&'.-]*){0,2}?)(?=\s+(?:today|yesterday|for|of|with|aed|dhs?)\b|[.,!?]|$)/i);
+  if (at && !/^(aed|dhs?|my|the|a|an)$/i.test(at[1])) merchant = at[1];
+  if (!merchant) { const ex = t.match(/\b(?:a|an|my)?\s*([a-z]{3,15})\s+(?:expense|purchase|payment|spend)\b/i); if (ex && !/^(new|an?|the|my|this|that|small|big)$/i.test(ex[1])) merchant = ex[1]; }
+  if (!merchant && kind === "income") merchant = /freelance/i.test(t) ? "Freelance" : /salary/i.test(t) ? "Salary" : "Income";
+  merchant = merchant.trim();
+  if (!merchant) return { intent: true, problem: "What was it for? Give me the merchant or a short label, for example Carrefour or Dinner." };
+  merchant = merchant.charAt(0).toUpperCase() + merchant.slice(1);
+  const date = /\byesterday\b/i.test(t) ? addDays(today, -1) : today;
+  let category = normalizeCategory(merchant, "");
+  if (kind === "income") category = /freelance/i.test(t) ? "Freelance & Side Income" : /salary/i.test(t) ? "Salary" : "Other Income";
+  else if (/^dinner|lunch|breakfast$/i.test(merchant)) category = "Restaurants";
+  return { intent: true, proposal: { merchant, amount: kind === "income" ? amt : -amt, category, date, kind } };
 }
 
 // ---------- nudges, bills, goals (all computed, no AI) ----------

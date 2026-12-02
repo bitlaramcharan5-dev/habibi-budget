@@ -4,20 +4,20 @@ import React from "react";
 import { useState, useRef, useEffect } from "react";
 import { AGENTS, AgentKey } from "@/lib/agents";
 import { supabase } from "@/lib/supabase";
-import { Send, Flame, ArrowUpRight, RotateCcw, Sparkles, Palmtree, BarChart3, Timer, Compass, Crown, Scale} from "lucide-react";
+import { Send, Flame, Check, X as XIcon, ArrowUpRight, RotateCcw, Sparkles, Palmtree, BarChart3, Timer, Compass, Crown, Scale} from "lucide-react";
 
 const AGENT_ICON: Record<string, React.ComponentType<any>> = { ORCHESTRATOR: Palmtree, SAVAGE_HABIBI: Flame, ANALYST: BarChart3, COACH: Timer, SCOUT: Compass, SHEIKH: Crown, ACCOUNTANT: Scale };
-import { Profile, Tx, Bill, personaInfo, spendOf, isIncome } from "@/lib/finance";
+import { Profile, Tx, Bill, personaInfo, spendOf, isIncome, parseProposal, canAfford, ProposedTx } from "@/lib/finance";
 import { extras } from "@/lib/extras";
 import Mascot from "./Mascot";
 import AgentsTour from "./AgentsTour";
 
-interface ChatMessage { id: string; sender: "ai" | "user"; text: string; agent?: AgentKey; chips?: string[]; failed?: boolean }
+interface ChatMessage { id: string; sender: "ai" | "user"; text: string; agent?: AgentKey; chips?: string[]; failed?: boolean; proposal?: ProposedTx; pstatus?: "pending" | "added" | "cancelled" }
 
 const SUGGESTIONS = ["Where did my money go?", "Can I afford 500 AED?", "When is my next rent cheque?", "Help me save more"];
 const uid = () => Math.random().toString(36).slice(2);
 
-export default function ChatHubView({ userProfile, transactions, bills, learned, userId, demoMode }: { userProfile: Profile; transactions: Tx[]; bills: Bill[]; learned: Record<string, string>; userId: string | null; demoMode: boolean }) {
+export default function ChatHubView({ userProfile, transactions, bills, learned, userId, demoMode, onAdd }: { onAdd?: (tx: any) => void | Promise<void>; userProfile: Profile; transactions: Tx[]; bills: Bill[]; learned: Record<string, string>; userId: string | null; demoMode: boolean }) {
   const [forced, setForced] = useState<"AUTO" | AgentKey>("AUTO");
   const [roast, setRoast] = useState(false);
   const [showAgentsTour, setShowAgentsTour] = useState(false);
@@ -72,6 +72,7 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
     }
     if (/afford/.test(qq)) {
       const amt = Number((qq.match(/(\d[\d,]*)/) || [])[1]?.replace(/,/g, "")) || 0;
+      if (amt > 0 && amt <= 10000000) { const a = canAfford(userProfile, transactions, amt, bills); return `${a.headline}. ${a.detail}`; }
       return amt > 0
         ? `You've spent ${aed0(spent)} so far this month. Whether ${aed0(amt)} fits depends on your rent buffer - the "Can I afford this?" check on Home gives the exact verdict.`
         : "Tell me the amount and I'll check it against your numbers.";
@@ -87,6 +88,14 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
     try {
       if (demoMode) {
         await new Promise(r => setTimeout(r, 900));
+        const pr = parseProposal(text);
+        if (pr.intent) {
+          const ai: ChatMessage = pr.proposal
+            ? { id: uid(), sender: "ai", text: "Nothing is saved yet. Check the details below and tap Confirm to add it.", proposal: pr.proposal, pstatus: "pending" }
+            : { id: uid(), sender: "ai", text: pr.problem || "Tell me the amount and the merchant." };
+          setMessages(prev => [...prev, ai]); persist(ai);
+          return;
+        }
         const ai: ChatMessage = { id: uid(), sender: "ai", agent: roast ? "SAVAGE_HABIBI" : undefined, text: demoReply(text, roast) };
         setMessages(prev => [...prev, ai]); persist(ai);
         if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(40);
@@ -105,7 +114,7 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
         if (!ok) await new Promise(r => setTimeout(r, 2500));
       }
       if (ok) {
-        const ai: ChatMessage = { id: uid(), sender: "ai", agent: data.agent, text: data.reply, chips: data.chips };
+        const ai: ChatMessage = { id: uid(), sender: "ai", agent: data.agent, text: data.reply, chips: data.chips, proposal: data.proposal || undefined, pstatus: data.proposal ? "pending" : undefined };
         setMessages(prev => [...prev, ai]); persist(ai);
         if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(40);
       } else {
@@ -130,6 +139,17 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
     setMessages(trimmed);
     ask(lastUser.text, trimmed.slice(0, trimmed.lastIndexOf(lastUser)));
   };
+
+  const confirmProposal = async (id: string) => {
+    const msg = messages.find(m => m.id === id);
+    if (!msg?.proposal || msg.pstatus !== "pending") return;
+    const p = msg.proposal;
+    setMessages(prev => prev.map(m => m.id === id ? { ...m, pstatus: "added" } : m));
+    try { if (onAdd) await onAdd({ merchant: p.merchant, amount: p.amount, category: p.category, date: p.date }); } catch (e) {}
+    const ai: ChatMessage = { id: uid(), sender: "ai", text: `Added ${p.merchant}, ${aed0(p.amount)}, to your ledger.` };
+    setMessages(prev => [...prev, ai]); persist(ai);
+  };
+  const cancelProposal = (id: string) => setMessages(prev => prev.map(m => m.id === id ? { ...m, pstatus: "cancelled" } : m));
 
   const lastAi = [...messages].reverse().find(m => m.sender === "ai");
 
@@ -177,6 +197,19 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
             {m.sender === "ai" && <div className="shrink-0"><Mascot size={28} /></div>}
             <div className="max-w-[82%]">
               <div className={`px-4 py-3 rounded-3xl text-sm leading-relaxed whitespace-pre-wrap ${m.sender === "user" ? "bg-brand-bright text-white rounded-br-lg font-medium" : roast ? "bg-[var(--card)] border border-[rgba(4,118,208,0.45)] rounded-bl-lg" : "card rounded-bl-lg"}`}>{m.text}</div>
+              {m.proposal && (
+                <div className="card rounded-2xl mt-2 p-4 space-y-3" data-testid="confirm-card">
+                  <p className="text-[10px] uppercase tracking-wide text-brand-muted font-semibold">{m.proposal.kind === "income" ? "Proposed income" : "Proposed expense"}</p>
+                  <div className="flex items-baseline justify-between gap-3"><p className="font-display font-extrabold text-base">{m.proposal.merchant}</p><p className="font-display font-extrabold text-base">{m.proposal.kind === "income" ? "+" : "-"}{aed0(m.proposal.amount)}</p></div>
+                  <p className="text-[11px] text-brand-muted">{m.proposal.category} - {m.proposal.date}</p>
+                  {m.pstatus === "pending" ? (
+                    <div className="flex gap-2">
+                      <button onClick={() => confirmProposal(m.id)} className="btn-primary flex-1 rounded-full py-2.5 text-xs font-bold flex items-center justify-center gap-1.5"><Check className="h-3.5 w-3.5" />Confirm</button>
+                      <button onClick={() => cancelProposal(m.id)} className="chip flex-1 py-2.5 text-xs font-bold flex items-center justify-center gap-1.5"><XIcon className="h-3.5 w-3.5" />Cancel</button>
+                    </div>
+                  ) : <p className="text-[11px] font-semibold text-brand-muted">{m.pstatus === "added" ? "Added to your ledger" : "Cancelled, nothing saved"}</p>}
+                </div>
+              )}
               {m.sender === "ai" && m.agent && m.agent !== "ORCHESTRATOR" && !m.failed && <p className="text-[10px] text-brand-muted mt-1 ml-2">via {AGENTS[m.agent].name}</p>}
               {m.failed && <button onClick={retry} className="mt-1.5 ml-1 chip px-3 py-1.5 text-[11px] font-bold flex items-center gap-1"><RotateCcw className="h-3 w-3" />Try again</button>}
             </div>

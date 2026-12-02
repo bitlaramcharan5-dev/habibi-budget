@@ -290,7 +290,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
 
   const saveManual = () => {
     const amt = Math.abs(Number(mAmount));
-    if (!mMerchant.trim() || !(amt > 0) || !mDate) return;
+    if (!mMerchant.trim() || !(amt > 0) || amt > 10000000 || !mDate) { setError("Enter an amount above zero and below 10,000,000."); return; }
     const cat = mCategory || normalizeCategory(mMerchant.trim(), "");
     const signed = mKind === "income" ? amt : -amt;
     const tx = { merchant: mMerchant.trim(), amount: signed, category: mKind === "income" && cat === "Uncategorized" ? "Other Income" : cat, date: mDate };

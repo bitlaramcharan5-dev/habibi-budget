@@ -12,7 +12,7 @@ const FALLBACK_MODEL = process.env.GROQ_PARSE_MODEL_FALLBACK || "openai/gpt-oss-
 
 function validTx(o: any): boolean {
   return o && typeof o.merchant === "string" && o.merchant.trim() !== "" &&
-    typeof o.amount === "number" && isFinite(o.amount) && !!o.date;
+    typeof o.amount === "number" && isFinite(o.amount) && o.amount !== 0 && Math.abs(o.amount) <= 10000000 && !!o.date;
 }
 
 // Salvage individually-complete transaction objects from broken/truncated output.
@@ -81,13 +81,16 @@ export async function POST(req: NextRequest) {
   try {
     const { fileContent, fileType, pdfPassword } = await req.json();
 
-    if (!process.env.GROQ_API_KEY) {
-      return NextResponse.json({ error: "GROQ_API_KEY is not configured on the server." }, { status: 500 });
-    }
     if (!fileContent || typeof fileContent !== "string") {
       return NextResponse.json({ error: "fileContent is required." }, { status: 400 });
     }
+    if (fileContent.trim().length < 20 || !/\d/.test(fileContent) || (fileContent.match(/[\x00-\x08\x0E-\x1F\uFFFD]/g) || []).length > fileContent.length * 0.05) {
+      return NextResponse.json({ error: "That file is empty or unreadable. Use a CSV, Excel or text-based PDF statement, or paste the SMS text." }, { status: 422 });
+    }
 
+    if (!process.env.GROQ_API_KEY) {
+      return NextResponse.json({ error: "GROQ_API_KEY is not configured on the server." }, { status: 500 });
+    }
     const prompt = `
       You are an expert UAE bank statement interpreter.
       Analyze the parsed transactional content from a ${fileType} file. It is one chunk of a larger statement; extract every transaction you can see in it.
@@ -129,7 +132,7 @@ export async function POST(req: NextRequest) {
     });
 
     if (transactions.length === 0) {
-      return NextResponse.json({ error: "The AI could not read any transactions from that content. Try a different file or paste the raw text." }, { status: 502 });
+      return NextResponse.json({ error: "The AI could not read any transactions from that content. Try a different file or paste the raw text." }, { status: failures > 0 && failures === chunks.length ? 502 : 422 });
     }
 
     return NextResponse.json({ transactions, chunks: chunks.length, failedChunks: failures });

@@ -212,6 +212,8 @@ export default function Home_() {
   };
 
   const handleAdd = async (tx: any) => {
+    const a0 = Math.abs(Number(tx?.amount));
+    if (!(a0 > 0) || a0 > 10000000) return;
     const clean = cleanTx(tx, learned);
     clean.category = tx.category || clean.category;
     if (demoMode) saveTxs([clean, ...transactions]);
@@ -300,7 +302,7 @@ export default function Home_() {
       {demoMode && <div className="bg-[rgba(255,159,10,0.16)] text-[#FF9F0A] text-[10px] font-bold tracking-[0.12em] uppercase text-center py-1.5 px-3">Demo mode · saved on this device only</div>}
       <div className="flex-1 overflow-y-auto pb-28 lg:pb-10" key={activeTab}>
         {activeTab === "home" && <DashboardView profile={profile} transactions={transactions} bills={bills} goals={goals} unread={unread} onBell={openInbox} onGoLedger={() => setActiveTab("ledger")} onGoGoals={() => setActiveTab("goals")} onGoChat={() => setActiveTab("chat")} onOpenTour={() => setShowTour(true)} showTourCard={tourCard} onDismissTour={closeTour} dark={dark} onToggleTheme={toggleTheme} />}
-        {activeTab === "chat" && <ChatHubView userProfile={profile} transactions={transactions} bills={bills} learned={learned} userId={userId} demoMode={demoMode} />}
+        {activeTab === "chat" && <ChatHubView onAdd={handleAdd} userProfile={profile} transactions={transactions} bills={bills} learned={learned} userId={userId} demoMode={demoMode} />}
         {activeTab === "ledger" && <LedgerView onImportComplete={handleImportComplete} transactions={transactions} onAdd={handleAdd} onDelete={handleDelete} onEdit={handleEdit} onRecategorize={handleRecategorize} lastImport={lastImport} onGoChat={() => setActiveTab("chat")} />}
         {activeTab === "goals" && <WealthWallView goals={goals} bills={bills} budgets={budgets} budgetsNext={budgetsNext} transactions={transactions} profile={profile} onGoChat={() => setActiveTab("chat")}
           onGoals={g => { setGoals(g); extras.saveGoals(g); if (!demoMode) writeCloud({ goals: g }); }}
