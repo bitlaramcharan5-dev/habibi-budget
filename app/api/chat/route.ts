@@ -33,7 +33,7 @@ function cleanReply(raw: string, first: boolean, allowed: string | null): string
 }
 
 const CLAIMS_WRITE_EXTRA = /(^|[.!?]\s+)(added|logged|recorded|noted|saved|created|marked|updated|done|goal added|reminder set|got it,? (added|logged|saved))\b|\b(added|logged|recorded|saved|noted|created)\s+(aed\s*)?\d|\b(goal|reminder|bill)\b[^.!?\n]{0,30}\b(added|set|created|saved|scheduled)\b|\b(added|set up|created|saved|scheduled)\b[^.!?\n]{0,30}\b(goal|reminder)\b|\breminder (is )?set\b|\bi('ll| will) remind you\b|\bi('ve| have) (set|created|scheduled)\b/i;
-const RISKY_CLAIM = /\b(regulated|licen[cs]ed|central bank|dfsa|adgm|fsra|bank partner|partnered|partnership|emirates nbd|insured|guarantee[sd]?|deposit protection|your salary lands|lands directly|salary (is )?(credited|paid) (directly )?(in|into)|bank-grade|encrypted|military)\b/i;
+const RISKY_CLAIM = /\b(habibi|this app|the app|we are|we're|we have|our app)\b[^.!?]{0,50}\b(regulated|licen[cs]ed|insured|guarantee[sd]?|partner(ed|ship)?|bank-grade|encrypted)\b|\b(dfsa|adgm|fsra|emirates nbd)\b|\b(your salary lands|lands directly)\b|salary (is )?(credited|paid) (directly )?(in|into) (a|your) (regulated|licensed)|bank-grade/i;
 const GROCERY_ZERO = /grocer[^.]{0,60}(zero[- ]rated|no vat|vat[- ]free|exempt)|(zero[- ]rated|no vat|vat[- ]free|exempt)[^.]{0,60}grocer/i;
 const SAFETY_REPLY = "Habibi is a budgeting tracker, not a bank. It never holds or moves your money and has no access to your bank login. What you add (statements, expenses, goals) is stored under your own sign-in, and I do not show it to other users. I cannot speak about licences, regulators or bank partners.";
 const CLAIMS_WRITE = /\b(i('| ha)?ve|i|just|successfully)\s+(added|logged|recorded|saved|noted|marked|updated|entered)\b|\b(added|logged|recorded|saved|marked|updated|entered|noted)\b[^.!?\n]{0,40}\b(to|in|on) (your|the|my) (ledger|records?|books|transactions|list)\b|\b(marked|noted)\b[^.!?\n]{0,30}\b(as )?paid\b|\b(expense|payment|transaction|rent)\b[^.!?\n]{0,40}\b(added|logged|recorded|saved|marked|updated)\b|\b(added|logged|recorded|saved) (it|that|this|the (expense|transaction|payment))\b|\bit'?s (been )?(added|logged|saved|recorded)\b/i;
@@ -156,7 +156,8 @@ export async function POST(req: NextRequest) {
       const top = Object.entries(byC).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, v]) => `${c} ${aed(v)}`).join(", ");
       return NextResponse.json({ reply: `${hello}You spent ${aed(tot)} in ${label}. Biggest categories: ${top || "none"}.`, agent: "ANALYST", chips: chipsFor("spend", { hasRent: r.hasRent, hasData: true }) });
     }
-    if (/afford|(?<!how )(?<!what )can i (buy|get|splurge|spend (aed )?\d)|should i (buy|get|spend (aed )?\d)|worth (it|buying)|ok to (buy|spend)|enough (money )?(for|to)/.test(m)) {
+    const GENERAL_FIN = /credit card|loan|mortgage|credit score|salary advance|early salary|bank account|\bvisa\b|remit|send money|gratuity/.test(m) && !/\d/.test(m);
+    if (!GENERAL_FIN && /afford|(?<!how )(?<!what )can i (buy|get|splurge|spend (aed )?\d)|should i (buy|get|spend (aed )?\d)|worth (it|buying)|ok to (buy|spend)|enough (money )?(for|to)/.test(m)) {
       if (hasAbsurdAmount(message)) return NextResponse.json({ reply: `${hello}That amount looks wrong. Tell me a real amount in AED.`, agent: "ORCHESTRATOR", chips: ["Can I afford 500 AED?"] });
       if (/\b0+(\.0+)?\s*(aed|dhs?|dirhams?)?\b/i.test(message.replace(/,/g, "").replace(/\d*[1-9]\d*/g, "")) && !extractAmount(message)) return NextResponse.json({ reply: `${hello}An amount of zero cannot be checked. Give me an amount above zero in AED.`, agent: "ORCHESTRATOR", chips: ["Can I afford 500 AED?"] });
       const amt = extractAmount(message);
@@ -217,6 +218,7 @@ export async function POST(req: NextRequest) {
       reply = "Most groceries in the UAE carry 5% VAT. A few items are zero-rated or exempt, so check the receipt.";
     }
     if (/lost my job|laid off|got fired|stress|anxious|worried|broke\b|can'?t pay|cannot pay|struggl|overwhelm/.test(m) && reply && !/^(i'?m sorry|sorry|that sounds|that is|that\u2019s|i hear)/i.test(reply)) reply = "That sounds stressful, and it is okay to feel that way. " + reply;
+    reply = reply.replace(/\bSettings\b/g, "Profile");
     reply = reply.replace(/\b(20\d\d)-(0[1-9]|1[0-2])(?:-\d{2})?\b/g, (_x, y, mo) => monthLabel(`${y}-${mo}`));
     if (!reply) {
       console.warn("chat failed:", lastErr?.message);
