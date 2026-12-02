@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Plus, Upload, Bell, Sparkles, CalendarClock, Target, TrendingDown, Wallet, ShieldCheck, AlertTriangle, ChevronRight, Check, Sun, Moon, Receipt} from "lucide-react";
-import { Profile, Tx, Bill, monthFacts, rentFacts, canAfford, extractAmount, nudges, upcoming, personaInfo, aed, fmt, CATEGORY_COLOR, isIncome, spendOf, habibiScore } from "@/lib/finance";
+import { Profile, Tx, Bill, monthFacts, rentFacts, canAfford, extractAmount, nudges, upcoming, personaInfo, aed, fmt, CATEGORY_COLOR, isIncome, spendOf, habibiScore, monthLabel } from "@/lib/finance";
 import { Goal } from "@/lib/extras";
 import { CountUp, Progress, EmptyState, Ring} from "@/components/ui";
 import CategoryIcon, { GoalIcon } from "./CategoryIcon";
@@ -74,7 +74,7 @@ export default function DashboardView({ profile, transactions, bills, goals, unr
         <p className="text-[11px] text-white/70">After rent ({aed(f.rentMonthly)}/month){f.remittance ? " and money sent home" : ""}. {f.safeLeft > 0 ? `About ${aed(f.dailySafe)} a day.` : "You are over for this month."}</p>
         <div className="pt-1">
           <Progress pct={Math.min(100, (f.spentTotal / Math.max(1, f.statedIncome)) * 100)} over={f.spentTotal > f.statedIncome} />
-          <div className="flex justify-between text-[10px] text-white/55 mt-1.5"><span>{Math.round((f.spentTotal / Math.max(1, f.statedIncome)) * 100)}% of {info.incomeLabel.toLowerCase()} spent</span><span>{f.month}</span></div>
+          <div className="flex justify-between text-[10px] text-white/55 mt-1.5"><span>{Math.round((f.spentTotal / Math.max(1, f.statedIncome)) * 100)}% of {info.incomeLabel.toLowerCase()} spent</span><span>{monthLabel(f.month)}</span></div>
         </div>
         </>)}
         <div className="grid grid-cols-3 gap-2 pt-3 mt-1 border-t border-white/15 text-xs">
@@ -142,7 +142,7 @@ export default function DashboardView({ profile, transactions, bills, goals, unr
 
       {/* Real spending picture */}
       <div className="space-y-3 fade-up fade-up-4">
-        <div className="flex items-center justify-between"><p className="eyebrow">Where your money went</p>{f.hasData && <span className="text-[10px] font-semibold text-brand-muted">{f.month}</span>}</div>
+        <div className="flex items-center justify-between"><p className="eyebrow">Where your money went</p>{f.hasData && <span className="text-[10px] font-semibold text-brand-muted">{monthLabel(f.month)}</span>}</div>
         {f.hasData ? (
           <div className="card p-4 space-y-3.5">
             {f.categories.slice(0, 7).map(c => (

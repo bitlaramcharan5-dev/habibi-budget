@@ -212,12 +212,67 @@ export function canAfford(p: Profile, txs: Tx[], amount: number, bills: Bill[] =
   return { verdict, amount, safeLeft: f.safeLeft, afterPurchase: after, headline, detail, cheque };
 }
 
-export function extractAmount(text: string): number | null {
-  const m = String(text).replace(/,/g, "").match(/(?:aed|dhs?|dirhams?)?\s*(\d+(?:\.\d+)?)\s*(k)?\s*(?:aed|dhs?|dirhams?)?/i);
+// ---------- amounts: digits, number words, currencies ----------
+const WORDS: Record<string, number> = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const WORD_RE = /\b((?:(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|and)(?:[\s-]+|\b)){1,6})/i;
+export function wordsToNumber(text: string): number | null {
+  const m = String(text).toLowerCase().match(WORD_RE);
   if (!m) return null;
-  let n = parseFloat(m[1]);
-  if (m[2]) n *= 1000;
-  return n > 0 && n <= MAX_AMOUNT ? n : null;
+  const toks = m[1].split(/[\s-]+/).filter(t => t && t !== "and");
+  if (!toks.length) return null;
+  let total = 0, cur = 0, seen = false;
+  for (const t of toks) {
+    if (t in WORDS) { cur += WORDS[t]; seen = true; }
+    else if (t === "hundred") { cur = (cur || 1) * 100; seen = true; }
+    else if (t === "thousand") { total += (cur || 1) * 1000; cur = 0; seen = true; }
+  }
+  const n = total + cur;
+  return seen && n > 0 ? n : null;
+}
+
+export interface Currency { code: string; label: string; rate: number; peg: boolean }
+const CURRENCIES: [RegExp, Currency][] = [
+  [/\$|\busd\b|\bdollars?\b|\bbucks?\b/i, { code: "USD", label: "US dollars", rate: 3.6725, peg: true }],
+  [/\u20ac|\beur\b|\beuros?\b/i, { code: "EUR", label: "euros", rate: 4.3, peg: false }],
+  [/\u00a3|\bgbp\b|\bpounds?\b|\bsterling\b/i, { code: "GBP", label: "pounds", rate: 4.9, peg: false }],
+  [/\u20b9|\binr\b|\brupees?\b|\brs\.?(?=\s*\d)/i, { code: "INR", label: "rupees", rate: 0.043, peg: false }],
+  [/\bsar\b|\briyals?\b/i, { code: "SAR", label: "riyals", rate: 0.9793, peg: true }],
+  [/\bpkr\b/i, { code: "PKR", label: "Pakistani rupees", rate: 0.013, peg: false }],
+  [/\bphp\b|\bpesos?\b/i, { code: "PHP", label: "pesos", rate: 0.063, peg: false }],
+  [/\bbdt\b|\btaka\b/i, { code: "BDT", label: "taka", rate: 0.03, peg: false }],
+];
+export function detectCurrency(text: string): Currency | null {
+  for (const [re, c] of CURRENCIES) if (re.test(text)) return c;
+  return null;
+}
+export const round2 = (n: number) => Math.round(n * 100) / 100;
+export function aed2(n: number): string {
+  const v = Math.abs(n);
+  return `AED ${Number.isInteger(round2(v)) ? Math.round(v).toLocaleString("en-US") : round2(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+export function monthLabel(key: string): string {
+  const m = String(key || "").match(/^(\d{4})-(\d{2})/);
+  if (!m) return key;
+  const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  return `${names[Number(m[2]) - 1] || m[2]} ${m[1]}`;
+}
+export function prettyDate(iso: string): string {
+  const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return iso;
+  const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${Number(m[3])} ${names[Number(m[2]) - 1]} ${m[1]}`;
+}
+
+export function extractAmount(text: string): number | null {
+  const t = String(text).replace(/,/g, "");
+  const m = t.match(/(?<![\w.-])(\d+(?:\.\d+)?)\s*(k\b)?/i);
+  if (m) {
+    let n = parseFloat(m[1]);
+    if (m[2]) n *= 1000;
+    return n > 0 && n <= MAX_AMOUNT ? round2(n) : null;
+  }
+  const w = wordsToNumber(t);
+  return w && w <= MAX_AMOUNT ? w : null;
 }
 
 export function hasAbsurdAmount(text: string): boolean {
@@ -227,30 +282,103 @@ export function hasAbsurdAmount(text: string): boolean {
   return n > MAX_AMOUNT;
 }
 
-export interface ProposedTx { merchant: string; amount: number; category: string; date: string; kind: "expense" | "income" }
-// Detects "add/log this expense" requests. Returns a proposal only; nothing is ever saved from here.
-export function parseProposal(text: string, today = todayISO()): { intent: boolean; proposal?: ProposedTx; problem?: string } {
-  const t = String(text);
-  const intent = /\b(add|log|record|note down|save|enter|put)\b[^.?!]*\b(expense|spend|spent|purchase|payment|income|salary|transaction|bought|paid)\b|\bi (just )?(spent|paid|bought|received|earned|got paid)\b|\b(add|log|record) (a |an )?[a-z ]{2,20}(expense|income|purchase)\b|\b(update|write|put|add)\b[^.?!]*\b(ledger|records?|books|transactions)\b|\bmark\b[^.?!]*\b(paid|as paid)\b|\b(log|save|record|add) it\b|\bi (just )?(gave|handed|transferred|sent)\b[^.?!]*\d/i.test(t);
-  if (!intent) return { intent: false };
-  if (hasAbsurdAmount(t)) return { intent: true, problem: "That amount looks wrong. Tell me the real amount in AED." };
-  const amt = extractAmount(t);
-  if (!amt) return { intent: true, problem: "How much was it, in AED? I need an amount above zero." };
-  const kind: "expense" | "income" = /\b(salary|income|received|earned|got paid|freelance|bonus|refund)\b/i.test(t) && !/\b(spent|bought|expense)\b/i.test(t) ? "income" : "expense";
-  let merchant = "";
-  const at = t.match(/\b(?:at|on|from|to)\s+([A-Za-z][\w&'.-]*(?:\s+[A-Za-z][\w&'.-]*){0,2}?)(?=\s+(?:today|yesterday|for|of|with|aed|dhs?)\b|[.,!?]|$)/i);
-  if (at && !/^(aed|dhs?|my|the|a|an)$/i.test(at[1])) merchant = at[1];
-  if (!merchant) { const fr = t.match(/\bfor\s+(?:the |a |an |my )?([A-Za-z][\w&'.-]*)/i); if (fr && !/^(me|you|it|that|this|now|today|yesterday|aed|dhs?|dirhams?)$/i.test(fr[1])) merchant = fr[1]; }
-  if (!merchant) { const ex = t.match(/\b(?:a|an|my)?\s*([a-z]{3,15})\s+(?:expense|purchase|payment|spend)\b/i); if (ex && !/^(new|an?|the|my|this|that|small|big)$/i.test(ex[1])) merchant = ex[1]; }
-  if (!merchant && kind === "income") merchant = /freelance/i.test(t) ? "Freelance" : /salary/i.test(t) ? "Salary" : "Income";
-  merchant = merchant.trim();
-  if (!merchant) return { intent: true, problem: "What was it for? Give me the merchant or a short label, for example Carrefour or Dinner." };
-  merchant = merchant.charAt(0).toUpperCase() + merchant.slice(1);
-  const date = /\byesterday\b/i.test(t) ? addDays(today, -1) : today;
+export interface ProposedTx { merchant: string; amount: number; category: string; date: string; kind: "expense" | "income" | "goal" | "bill"; note?: string; billDay?: number }
+const QUESTION_START = /^\s*(how|what|whats|what's|when|where|why|who|which|can|could|should|would|is|are|am|do|does|did|will|tell me|explain|show)\b/i;
+const NUM_TOKEN = String.raw`(?:\d|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)\b)`;
+const STOP = String.raw`(?:today|yesterday|for|on|at|with|using|via|from|last|this|and|aed|dhs?|dirhams?|dollars?|euros?|rupees?|usd|inr)`;
+const NAME = String.raw`([A-Za-z][\w&'.-]*(?:\s+(?!${STOP}\b)[A-Za-z][\w&'.-]*){0,2})`;
+const ACRONYMS = new Set(["dewa", "sewa", "fewa", "addc", "aadc", "salik", "du", "emi", "wifi", "gym"]);
+const cap = (s: string) => { const w = s.trim(); const c = w.charAt(0).toUpperCase() + w.slice(1); return c.replace(/\b(dewa|sewa|fewa|addc|aadc|salik|du|emi|wifi)\b/gi, x => x.toUpperCase()); };
+const NOT_MERCHANT = /^(aed|dhs?|dirhams?|dollars?|euros?|rupees?|me|you|it|that|this|now|today|yesterday|a|an|the|my|some|usd|inr)$/i;
+
+function pickMerchant(t: string): string {
+  const grab = (re: RegExp) => { const m = t.match(re); return m && !NOT_MERCHANT.test(m[1].trim()) ? m[1].trim() : ""; };
+  let x = grab(new RegExp(String.raw`\bat\s+(?:the |a |an )?${NAME}`, "i"));
+  if (!x) x = grab(new RegExp(String.raw`\b(?:on|for)\s+(?:the |a |an |my |some )?${NAME}`, "i"));
+  if (!x) x = grab(new RegExp(String.raw`\bto\s+((?:my\s+)?[A-Za-z][\w&'.-]*(?:\s+(?!${STOP}\b)[A-Za-z][\w&'.-]*){0,1})`, "i"));
+  if (!x) x = grab(new RegExp(String.raw`\bfrom\s+${NAME}`, "i"));
+  return x;
+}
+
+function splitSegments(t: string): string[] {
+  const parts = t.split(new RegExp(String.raw`\s*(?:,|&|\band\b)\s+(?=(?:aed\s*)?${NUM_TOKEN})`, "i")).map(s => s.trim()).filter(Boolean);
+  return parts.length > 1 ? parts : [t];
+}
+
+export interface ParseResult { intent: boolean; proposal?: ProposedTx; proposals?: ProposedTx[]; problem?: string }
+
+function expenseOrIncome(seg: string, whole: string, today: string): { p?: ProposedTx; problem?: string } {
+  const cur = detectCurrency(seg) || null;
+  const amtRaw = extractAmount(seg);
+  if (!amtRaw) return { problem: "How much was it, in AED? I need an amount above zero." };
+  const income = /\b(salary|income|received|earned|got paid|freelance|bonus|refund|commission|cashback|allowance|stipend)\b/i.test(whole) && !/\b(spent|bought|expense|paid)\b/i.test(whole);
+  let amount = amtRaw; let note: string | undefined;
+  if (cur) { amount = round2(amtRaw * cur.rate); note = `${amtRaw.toLocaleString("en-US")} ${cur.code} at ${cur.rate} = ${aed2(amount)}${cur.peg ? "" : " (approximate rate, check your bank)"}`; }
+  if (amount <= 0 || amount > MAX_AMOUNT) return { problem: "That amount looks wrong. Tell me the real amount in AED." };
+  let merchant = pickMerchant(seg);
+  if (income) {
+    const kw = /bonus/i.test(whole) ? "Bonus" : /freelance/i.test(whole) ? "Freelance" : /refund|cashback/i.test(whole) ? "Refund" : /salary/i.test(whole) ? "Salary" : "";
+    if (kw) merchant = kw; else if (!merchant) merchant = "Income";
+  }
+  if (!merchant) return { problem: `${cur ? `That is ${amtRaw.toLocaleString("en-US")} ${cur.label}, about ${aed2(amount)}. ` : ""}What was it for? Give me the merchant or a short label, for example Carrefour or Dinner.` };
+  merchant = cap(merchant);
+  const date = /\byesterday\b/i.test(whole) ? addDays(today, -1) : today;
   let category = normalizeCategory(merchant, "");
-  if (kind === "income") category = /freelance/i.test(t) ? "Freelance & Side Income" : /salary/i.test(t) ? "Salary" : "Other Income";
-  else if (/^dinner|lunch|breakfast$/i.test(merchant)) category = "Restaurants";
-  return { intent: true, proposal: { merchant, amount: kind === "income" ? amt : -amt, category, date, kind } };
+  if (income) category = /bonus/i.test(whole) ? "Bonus" : /freelance/i.test(whole) ? "Freelance & Side Income" : /refund|cashback/i.test(whole) ? "Refunds & Cashback" : /salary/i.test(whole) ? "Salary" : "Other Income";
+  else if (/^(dinner|lunch|breakfast)$/i.test(merchant)) category = "Restaurants";
+  return { p: { merchant, amount: income ? amount : -amount, category, date, kind: income ? "income" : "expense", note } };
+}
+
+// Detects "add / log / I spent" requests. Returns proposals only; nothing is ever saved from here.
+export function parseProposal(text: string, today = todayISO()): ParseResult {
+  const t = String(text).trim();
+  const question = QUESTION_START.test(t);
+  // goals
+  if (!question && /\b(set|create|add|start|make|open|new)\b[^.?!]*\bgoal\b|\bgoal (of|to save)\b|\bsave (up )?(for|toward)s?\b[^.?!]*\d/i.test(t)) {
+    const amt = extractAmount(t.replace(/\bgoal\b/gi, ""));
+    let name = "";
+    const a = t.match(/\b(?:for|toward|towards)\s+(?:a |an |my |the )?([A-Za-z][\w&'-]*(?:\s+(?!(?:of|in|by|at)\b)[A-Za-z][\w&'-]*){0,1})/i);
+    const b = t.match(/\b(?:a|an|my|new)\s+([A-Za-z][\w&'-]*(?:\s[A-Za-z][\w&'-]*)?)\s+goal\b/i);
+    if (b && !/^(savings?|new|financial|money)$/i.test(b[1])) name = b[1]; else if (a && !/^(save|saving|goal|a goal|\d)/i.test(a[1])) name = a[1];
+    name = name.replace(/\s+(of|to|for)$/i, "").trim();
+    if (!amt) return { intent: true, problem: "How much do you want to save for it, in AED?" };
+    if (!name) return { intent: true, problem: "What is the goal for? For example: set a goal of 5,000 AED for a laptop." };
+    const cur = detectCurrency(t);
+    const target = cur ? round2(amt * cur.rate) : amt;
+    return { intent: true, proposal: { merchant: cap(name), amount: target, category: "Savings goal", date: today, kind: "goal", note: cur ? `${amt.toLocaleString("en-US")} ${cur.code} = ${aed2(target)}` : undefined } };
+  }
+  // bills and reminders
+  if (!question && (/\bremind me\b|\breminder\b/i.test(t) || /\b(add|set|create)\b[^.?!]*\bbill\b[^.?!]*\b(on|every|each)\b/i.test(t))) {
+    const dm = t.match(/\b(?:on|every|each|by)\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\b/i);
+    const rest = t.replace(/\b(?:on|every|each|by)\s+(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?(?:\s+of\s+(?:the\s+|each\s+|every\s+)?month)?\b/i, " ");
+    const amt = extractAmount(rest);
+    const nm = rest.match(/\b(?:pay|paying|renew|for)\s+(?:my |the |our )?([A-Za-z][\w&'-]*(?:\s+(?!(?:bill|on|every|each|by|of)\b)[A-Za-z][\w&'-]*){0,1})(?:\s+bill)?/i);
+    if (!nm || NOT_MERCHANT.test(nm[1])) return { intent: true, problem: "What should I remind you about? For example: remind me to pay DEWA bill on the 5th." };
+    if (!dm) return { intent: true, problem: "Which day of the month is it due? For example: on the 5th." };
+    const day = Math.max(1, Math.min(28, Number(dm[1])));
+    if (Number(dm[1]) < 1 || Number(dm[1]) > 31) return { intent: true, problem: "Which day of the month is it due? Give me a day between 1 and 28." };
+    const label = cap(nm[1]);
+    return { intent: true, proposal: { merchant: /bill$/i.test(label) ? label : `${label} bill`, amount: amt || 0, category: "Monthly reminder", date: today, kind: "bill", billDay: day, note: Number(dm[1]) > 28 ? "Days after the 28th are set to the 28th." : undefined } };
+  }
+  // money in / out
+  const hasNum = new RegExp(NUM_TOKEN, "i").test(t);
+  const explicit = /\b(add|log|record|note down|save|enter|put)\b[^.?!]*\b(expense|spend|spent|purchase|payment|income|salary|transaction|bought|paid)\b|\bi (just )?(spent|paid|bought|received|earned|got paid|gave|handed|transferred|sent)\b|\b(add|log|record) (a |an )?[a-z ]{2,20}(expense|income|purchase)\b|\b(update|write|put|add)\b[^.?!]*\b(ledger|records?|books|transactions)\b|\bmark\b[^.?!]*\b(paid|as paid)\b|\b(log|save|record|add) it\b|\bi (just )?(gave|handed|transferred|sent)\b[^.?!]*\d/i.test(t);
+  const bare = !question && hasNum && (/^\s*(?:aed\s*)?\d[\d.,]*\s*(?:aed|dhs?|dirhams?|dollars?|euros?|usd|rupees?)?\s+(?:on|at|for)\b/i.test(t) || /^\s*(?:(?:i|we)\s+)?(?:just\s+)?(spent|paid|bought|purchased|gave|add|log|record|put|enter|got|received|earned)\b/i.test(t));
+  const income = !question && /\b(got|received|earned|made|get)\b[^.?!]*\b(bonus|freelance|refund|commission|cashback|income|salary|stipend)\b/i.test(t);
+  const anyAmt = !question && hasNum && /\b(spent|paid|bought|purchased)\b/i.test(t);
+  if (!(explicit || bare || income || anyAmt)) return { intent: false };
+  if (/(^|[\s(])-\s*\d/.test(t)) return { intent: true, problem: "An amount cannot be negative. Tell me the amount as a plain positive number, for example: spent 50 on groceries." };
+  if (hasAbsurdAmount(t)) return { intent: true, problem: "That amount looks wrong. Tell me the real amount in AED." };
+  const segs = splitSegments(t);
+  const out: ProposedTx[] = [];
+  for (const s of segs) {
+    if (segs.length > 1 && !new RegExp(NUM_TOKEN, "i").test(s)) continue;
+    const r = expenseOrIncome(s, t, today);
+    if (r.problem) return { intent: true, problem: segs.length > 1 ? `${r.problem} (for "${s.slice(0, 40)}")` : r.problem };
+    if (r.p) out.push(r.p);
+  }
+  if (!out.length) return { intent: true, problem: "How much was it, in AED? I need an amount above zero." };
+  return { intent: true, proposal: out[0], proposals: out.length > 1 ? out : undefined };
 }
 
 // ---------- nudges, bills, goals (all computed, no AI) ----------
@@ -301,9 +429,9 @@ export function factsBlock(p: Profile, txs: Tx[], bills: Bill[], today = todayIS
   if (r.hasRent) L.push(`Rent: ${aed(r.annual)} per YEAR, paid in ${r.cheques} cheque(s) of ${aed(r.perCheque)} each. Monthly rent = ${aed(r.monthly)}. A cheque is NOT one month of rent. Next cheque: ${r.nextDue}${r.estimated ? " (estimated)" : ""}, in ${r.daysToNext} days.`);
   else L.push("Rent: none recorded.");
   L.push(`Remittance target: ${aed(f.remittance)} per month. Bills tracked: ${aed(f.billsMonthly)} per month${bills.length ? " (" + bills.map(b => `${b.name} ${aed(b.amount)} on day ${b.day}`).join(", ") + ")" : ""}.`);
-  L.push(`Cash after rent and remittance: ${aed(f.cashAfterFixed)} per month.`);
+  L.push(`Monthly plan before any spending: ${aed(f.cashAfterFixed)} (a budget figure, NOT money available now).`);
   if (f.hasData) {
-    L.push(`Month ${f.month}: spent ${aed(f.spentTotal)} in total, of which ${aed(f.variableSpend)} is everyday spending (not rent or remittance). Money in per statement: ${aed(f.statementIncome)}.`);
+    L.push(`Month ${monthLabel(f.month)}: spent ${aed(f.spentTotal)} in total, of which ${aed(f.variableSpend)} is everyday spending (not rent or remittance). Money in per statement: ${aed(f.statementIncome)}.`);
     L.push(`Left to spend this month: ${aed(f.safeLeft)} (about ${aed(f.dailySafe)} a day, keeping a ${aed(f.buffer)} buffer).`);
     L.push(`Must-have spending (needs: medical, transport and rides, fuel, car, bills, fines and penalties, government and bank fees, groceries, school, loans): ${aed(f.mustHaveSpend)}. Flexible spending (wants: cafes, dining, delivery, shopping, streaming, entertainment, travel): ${aed(f.flexibleSpend)}.`);
     L.push("Spending by category: " + (f.categories.map(c => `${c.category} ${aed(c.total)} [${isMustHave(c.category) ? "must-have" : "flexible"}]${!isMustHave(c.category) && c.over !== undefined && c.over >= 0.2 ? ` (${Math.round(c.over * 100)}% over plan)` : ""}`).join("; ") || "none") + ".");

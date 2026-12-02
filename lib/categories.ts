@@ -201,6 +201,7 @@ export type Learned = Record<string, string>;
 // Keep the rules testable and shared between the browser and the server.
 // Checked before the UAE reference list: payment-app and channel names that would otherwise match a shop word.
 const PRIORITY: [RegExp, string][] = [
+  [/\bcafe\b|\bcaf\u00e9\b|\bcoffee\b|\bkarak\b|\bchai\b|\btea house\b/, "Cafes & Coffee"],
   [/apple\.com\/bill|apple com bill|itunes|icloud|google play|google \*/, "Apps & Cloud"],
   [/\batm\b|cash withdrawal|cash advance/, "ATM Withdrawals"],
   [/instashop/, "Groceries"],

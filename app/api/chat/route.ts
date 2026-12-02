@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Groq } from "groq-sdk";
 import { AGENTS, STYLE_RULES, pickAgent } from "@/lib/agents";
-import { Profile, Tx, Bill, factsBlock, canAfford, extractAmount, hasAbsurdAmount, parseProposal, spendOf, rentFacts, monthFacts, personaInfo, aed, normalizeCategory } from "@/lib/finance";
+import { Profile, Tx, Bill, factsBlock, canAfford, extractAmount, hasAbsurdAmount, parseProposal, spendOf, rentFacts, monthFacts, personaInfo, aed, normalizeCategory, monthLabel, prettyDate, aed2, detectCurrency, round2 } from "@/lib/finance";
 
 export const maxDuration = 60;
 
@@ -26,10 +26,16 @@ function cleanReply(raw: string, first: boolean, allowed: string | null): string
   t = t.replace(/\*\*/g, "").replace(/^#+\s*/gm, "").trim();
   const sentences = t.match(/[^.!?\n]+[.!?]+(\s|$)|[^.!?\n]+$/g) || [t];
   const lines = t.split("\n").filter(l => l.trim());
-  if (lines.length <= 4 && sentences.length > 3 && !/^\s*[-•\d]/m.test(t)) t = sentences.slice(0, 3).join("").trim();
+  const seen = new Set<string>(); const uniq = sentences.filter(x => { const k = x.trim().toLowerCase(); if (!k || seen.has(k)) return false; seen.add(k); return true; });
+  if (uniq.length < sentences.length && lines.length <= 4) t = uniq.join("").trim();
+  if (lines.length <= 4 && uniq.length > 4 && !/^\s*[-•\d]/m.test(t)) t = uniq.slice(0, 4).join("").trim();
   return t.trim();
 }
 
+const CLAIMS_WRITE_EXTRA = /(^|[.!?]\s+)(added|logged|recorded|noted|saved|created|marked|updated|done|goal added|reminder set|got it,? (added|logged|saved))\b|\b(added|logged|recorded|saved|noted|created)\s+(aed\s*)?\d|\b(goal|reminder|bill)\b[^.!?\n]{0,30}\b(added|set|created|saved|scheduled)\b|\b(added|set up|created|saved|scheduled)\b[^.!?\n]{0,30}\b(goal|reminder)\b|\breminder (is )?set\b|\bi('ll| will) remind you\b|\bi('ve| have) (set|created|scheduled)\b/i;
+const RISKY_CLAIM = /\b(regulated|licen[cs]ed|central bank|dfsa|adgm|fsra|bank partner|partnered|partnership|emirates nbd|insured|guarantee[sd]?|deposit protection|your salary lands|lands directly|salary (is )?(credited|paid) (directly )?(in|into)|bank-grade|encrypted|military)\b/i;
+const GROCERY_ZERO = /grocer[^.]{0,60}(zero[- ]rated|no vat|vat[- ]free|exempt)|(zero[- ]rated|no vat|vat[- ]free|exempt)[^.]{0,60}grocer/i;
+const SAFETY_REPLY = "Habibi is a budgeting tracker, not a bank. It never holds or moves your money and has no access to your bank login. What you add (statements, expenses, goals) is stored under your own sign-in, and I do not show it to other users. I cannot speak about licences, regulators or bank partners.";
 const CLAIMS_WRITE = /\b(i('| ha)?ve|i|just|successfully)\s+(added|logged|recorded|saved|noted|marked|updated|entered)\b|\b(added|logged|recorded|saved|marked|updated|entered|noted)\b[^.!?\n]{0,40}\b(to|in|on) (your|the|my) (ledger|records?|books|transactions|list)\b|\b(marked|noted)\b[^.!?\n]{0,30}\b(as )?paid\b|\b(expense|payment|transaction|rent)\b[^.!?\n]{0,40}\b(added|logged|recorded|saved|marked|updated)\b|\b(added|logged|recorded|saved) (it|that|this|the (expense|transaction|payment))\b|\bit'?s (been )?(added|logged|saved|recorded)\b/i;
 
 function flavor(verdict: string, slang: string | null): string {
@@ -39,13 +45,18 @@ function flavor(verdict: string, slang: string | null): string {
   return `Better to wait on this one${s}.`;
 }
 
-function chipsFor(intent: string, facts: { hasRent: boolean; hasData: boolean }): string[] {
-  const base = ["Can I afford 500 AED?", "Where did my money go?"];
+function chipsFor(intent: string, facts: { hasRent: boolean; hasData: boolean }, message = ""): string[] {
+  const m = message.toLowerCase();
   if (intent === "afford") return ["Can I afford 1,000 AED?", "Where did my money go?", "Help me save more"];
   if (intent === "rent") return ["Can I afford 500 AED?", "Where did my money go?", "Help me save more"];
   if (intent === "spend") return ["Roast my spending", "Help me save more", "Can I afford 500 AED?"];
-  const extra = facts.hasRent ? "When is my next rent cheque?" : "Help me save more";
-  return facts.hasData ? [...base, extra] : ["How do I add a statement?", ...base];
+  if (/lost my job|laid off|stress|broke|worried|anxious|can't pay|cannot pay/.test(m)) return ["Help me save more", "Where did my money go?"];
+  if (/vat|tax|gratuity|visa|licen|law|mohre/.test(m)) return ["Where did my money go?", "Help me save more"];
+  if (/invest|gold|stock|crypto|zakat|fund|wealth|retire/.test(m)) return ["Help me save more", "How much should I save a month?"];
+  if (/save|saving|goal|emergency/.test(m)) return ["Can I afford 500 AED?", "Where did my money go?"];
+  if (/loan|credit|card|remit|transfer|india|salary advance|early salary/.test(m)) return ["Can I afford 500 AED?", "Help me save more"];
+  if (!facts.hasData) return ["How do I add a statement?", "Can I afford 500 AED?"];
+  return ["Where did my money go?", "Help me save more"];
 }
 
 export async function POST(req: NextRequest) {
@@ -61,6 +72,7 @@ export async function POST(req: NextRequest) {
       category: normalizeCategory(String(t?.merchant || ""), String(t?.category || ""), body.learned)
     }));
     if (!message.trim()) return NextResponse.json({ error: "Say something first." }, { status: 400 });
+    const noText = !/[A-Za-z0-9\u00C0-\u024F\u0600-\u06FF\u0900-\u097F\u0C00-\u0C7F]/.test(message);
 
     const first = history.length === 0;
     const assistantCount = history.filter(h => h.role === "assistant").length;
@@ -72,12 +84,61 @@ export async function POST(req: NextRequest) {
     const m = message.toLowerCase();
 
     // ---- Answers the code can give exactly. The model never touches these numbers. ----
+    const ret = (reply: string, extra: Record<string, any> = {}) => NextResponse.json({ reply: `${hello}${reply}`, agent: "ORCHESTRATOR", chips: [], ...extra });
+    if (noText) return ret("I did not catch a question there. Ask me about your spending, your rent, or whether you can afford something.", { chips: ["Where did my money go?", "Can I afford 500 AED?"] });
+    if (/[\u0600-\u06FF\u0900-\u097F\u0C00-\u0C7F]/.test(message) || /\btranslate\b/.test(m)) return ret("Hello! I only reply in English here, but I am happy to help with your money. Ask me about your spending, rent or what you can afford.", { chips: ["Where did my money go?", "Can I afford 500 AED?"] });
+    // Fixed answers for safety, data and licence questions. The model never improvises these.
+    if ((/\b(safe|secure|trust|trustworthy|legit|scam|private|privacy)\b/.test(m) && /\b(app|habibi|data|information|money|bank details|statement)\b/.test(m)) || /who (sees|can see|has access)|\bmy (data|personal information|bank (details|login|info|data))\b|share (my|the) data|\bsell\b[^.?]*\bdata|licen[cs]ed|licence (of|for) (the |this )?app|regulat|central bank|dfsa|bank partner|partnership with/.test(m)) return ret(SAFETY_REPLY);
+    if (/vat/.test(m) && /grocer|supermarket|food/.test(m)) return NextResponse.json({ reply: `${hello}Most groceries in the UAE carry 5% VAT. A few things are zero-rated or exempt, so check the receipt. Education, not tax advice.`, agent: "ACCOUNTANT", chips: ["Where did my money go?", "Help me save more"] });
+    // Managing existing records is done in the Ledger, not by chat.
+    if (/\b(delete|remove|undo|erase|edit|change|correct|fix)\b[^.?!]*\b(transaction|expense|entry|payment|amount|last|that|it)\b|^\s*undo\b/.test(m) && !/\b(add|log|record)\b/.test(m)) return ret("I cannot edit or delete from chat yet. Open the Ledger tab, tap the transaction and use Edit or the bin icon. Nothing changes until you do.", { chips: ["Where did my money go?"] });
+    if (/\b(show|list|see)\b[^.?!]*\b(my )?(transactions|expenses|spending history|ledger)\b|\blast (few )?(transactions|expenses)\b/.test(m)) {
+      const recent = [...txs].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+      if (!recent.length) return ret("You have no transactions yet. Upload a statement or add one in the Ledger tab.");
+      return ret("Your latest transactions: " + recent.map(t => `${prettyDate(t.date)} ${t.merchant} ${t.amount < 0 || !/^(salary|bonus|freelance|refunds|family|other income)/i.test(t.category) ? "-" : "+"}${aed2(t.amount)}`).join("; ") + ". The full list is in the Ledger tab.", { agent: "ANALYST" });
+    }
+    // Calculators: the code does the arithmetic, never the model.
+    const pct = message.replace(/,/g, "").match(/(\d+(?:\.\d+)?)\s*(?:%|percent)\s*of\s*(?:aed\s*)?(\d+(?:\.\d+)?)/i);
+    if (pct) return ret(`${pct[1]}% of ${Number(pct[2]).toLocaleString("en-US")} is ${round2(Number(pct[1]) * Number(pct[2]) / 100).toLocaleString("en-US")}.`, { agent: "ACCOUNTANT" });
+    const conv = message.replace(/,/g, "").match(/(\d+(?:\.\d+)?)\s*(usd|dollars?|eur|euros?|gbp|pounds?|inr|rupees?|sar|riyals?)\s*(?:to|in|into)\s*(?:aed|dirhams?)/i);
+    if (conv) {
+      const cur = detectCurrency(conv[2]);
+      if (cur) { const v = Number(conv[1]); return ret(`${v.toLocaleString("en-US")} ${cur.code} is about ${aed2(v * cur.rate)} at ${cur.rate} per ${cur.code}${cur.peg ? ", which is a fixed rate" : ". That is an approximate rate, so check your bank or exchange app for the real one"}.`, { agent: "ACCOUNTANT" }); }
+    }
+    if (/(exchange|conversion) rate|rate (to|for|of)\b[^.?]*\b(inr|rupee|usd|dollar|euro|pound)/.test(m)) return ret("I do not have a live exchange rate, and rates move every day. One fixed point: 1 USD is AED 3.6725. For rupees or other currencies, check your bank or exchange house app for today's rate and the fee together.", { agent: "ACCOUNTANT" });
+    const sv = message.replace(/,/g, "").match(/\bsave\s+(?:aed\s*)?(\d+(?:\.\d+)?)\s*(?:aed|dhs?|dirhams?)?\s*(?:in|within|over|by)\s*(\d+)\s*(month|week|year)s?/i);
+    if (sv) {
+      const goalAmt = Number(sv[1]); const n = Number(sv[2]); const unit = sv[3].toLowerCase();
+      const months = unit === "year" ? n * 12 : unit === "week" ? Math.max(1, n / 4.345) : n;
+      const perMonth = goalAmt / months;
+      const left = Math.max(0, f.safeLeft);
+      const fit = f.income <= 0 ? "Add your income in Profile and I will check it against what you can spare." : perMonth <= left ? `That fits inside the ${aed(f.safeLeft)} you have left to spend this month, so it is doable if you hold your other spending.` : `That is more than the ${aed(f.safeLeft)} you have left to spend this month, so you would need to cut spending or stretch the time.`;
+      return ret(`To save ${aed(goalAmt)} in ${n} ${unit}${n > 1 ? "s" : ""} you need about ${aed(perMonth)} a month, around ${aed(perMonth / 30)} a day. ${fit}`, { agent: "COACH", chips: ["Where did my money go?", "Can I afford 500 AED?"] });
+    }
     // Add requests: the chat never writes. It proposes, and the user taps to confirm on screen.
     const pr = parseProposal(message);
     if (pr.intent) {
       if (!pr.proposal) return NextResponse.json({ reply: `${hello}${pr.problem}`, agent: "ORCHESTRATOR", chips: ["Add dinner 85 AED"] });
       const p0 = pr.proposal;
-      return NextResponse.json({ reply: `${hello}Nothing is saved yet. Check the details below and tap Confirm to add it.`, agent: "ORCHESTRATOR", proposal: p0, chips: [] });
+      const many = pr.proposals && pr.proposals.length > 1;
+      const kindWord = p0.kind === "goal" ? "goal" : p0.kind === "bill" ? "reminder" : many ? "them" : "it";
+      const lead = many ? "Nothing is saved yet. I found more than one. Check each card and tap Confirm on the ones you want." : p0.kind === "goal" || p0.kind === "bill" ? `Nothing is saved yet. Check the details below and tap Confirm to add the ${kindWord}.` : "Nothing is saved yet. Check the details below and tap Confirm to add it.";
+      return NextResponse.json({ reply: `${hello}${lead}`, agent: "ORCHESTRATOR", proposal: p0, proposals: many ? pr.proposals : undefined, chips: [] });
+    }
+    // Rent questions get their own answers.
+    if (/rent/.test(m) && /(how many|which|best number of|number of)\b[^.?]*cheques?|cheques? (should|do|to)|1 cheque|one cheque/.test(m)) {
+      const a = r.annual || 0;
+      const opts = [1, 2, 4, 6, 12].map(n => `${n} cheque${n > 1 ? "s" : ""}: ${a ? aed(a / n) : "annual rent / " + n} each`).join("; ");
+      return ret(`${a ? `On ${aed(a)} a year: ` : ""}${opts}. Fewer cheques can get a better price from some landlords, but they take more cash at once. More cheques are easier on cash but may cost extra. Ask the landlord what each option costs. You pay in ${r.cheques} now.`, { agent: "COACH", chips: chipsFor("rent", { hasRent: r.hasRent, hasData: f.hasData }) });
+    }
+    if (/rent/.test(m) && /(cheapest|best way|save (on|money on)|lower|reduce|cut|negotiat|discount)/.test(m)) return ret("A few ways to pay less rent: negotiate at renewal and quote the official rent index for your area, ask for a discount for fewer cheques, or compare similar units before you renew. Fewer cheques can mean a better price but need more cash up front.", { agent: "SCOUT", chips: chipsFor("rent", { hasRent: r.hasRent, hasData: f.hasData }) });
+    if (/rent/.test(m) && /(on|for|with|of|at)\s+(a |an )?(aed\s*)?\d[\d,]*\s*(aed|dhs?)?\s*(salary|income|a month|monthly|pay)|how much (rent|should i (spend|pay) on rent)|rent (should|can) i|(30|40)\s*%|afford (the |a |my )?rent/.test(m) && !/cheque/.test(m)) {
+      const given = extractAmount(message.replace(/\d+\s*%/g, ""));
+      const inc = given || f.income;
+      if (!(inc > 0)) return ret("Tell me your monthly income, or add it in Profile, and I will work out a rent range.");
+      const lo = inc * 0.3, hi = inc * 0.4;
+      const yours = r.hasRent ? ` Your rent is ${aed(r.monthly)} a month, about ${Math.round(r.monthly / inc * 100)}% of ${aed(inc)}.` : "";
+      return ret(`A common guide is 30 to 40% of income on rent. On ${aed(inc)} a month that is ${aed(lo)} to ${aed(hi)} a month, or ${aed(lo * 12)} to ${aed(hi * 12)} a year.${yours}`, { agent: "COACH", chips: chipsFor("rent", { hasRent: r.hasRent, hasData: f.hasData }) });
     }
     const MONTHS = ["january","february","march","april","may","june","july","august","september","october","november","december"];
     const mm = m.match(/\b(january|february|march|april|may|june|july|august|september|october|november|december)\b(?:\s+(\d{4}))?/);
@@ -110,10 +171,15 @@ export async function POST(req: NextRequest) {
       const reply = `${hello}Your rent is ${aed(r.annual)} a year, paid in ${r.cheques} cheque${r.cheques > 1 ? "s" : ""} of ${aed(r.perCheque)}. That works out to ${aed(r.monthly)} a month. Next cheque is in ${r.daysToNext} days${r.estimated ? " (estimated, set the exact date in Profile)" : ""}.`;
       return NextResponse.json({ reply, agent: "COACH", chips: chipsFor("rent", { hasRent: true, hasData: f.hasData }) });
     }
-    if (/where did (my )?money go|biggest (category|spend|expense)|top (category|categories|spending)|how much (did i|have i) spen[dt]|what did i spend/.test(m)) {
+    if (/spend (the )?most|spent (the )?most|most (on|of my)|biggest (category|spend|expense)|largest (expense|spend|category)|highest (expense|spend|category)|top (category|categories|spending|merchant)/.test(m) && f.hasData) {
+      const cats = f.categories.filter(c => !/^Rent/.test(c.category));
+      const top = cats[0]; const mer = f.topMerchants[0];
+      if (top) return NextResponse.json({ reply: `${hello}Your biggest category in ${monthLabel(f.month)} is ${top.category} at ${aed(top.total)}${cats[1] ? `, then ${cats[1].category} at ${aed(cats[1].total)}` : ""}.${mer ? ` Your top merchant is ${mer.merchant} at ${aed(mer.total)}.` : ""}`, agent: "ANALYST", chips: chipsFor("spend", { hasRent: r.hasRent, hasData: true }) });
+    }
+    if (/where did (my )?money go|how much (did i|have i) spen[dt]|what did i spend/.test(m)) {
       if (!f.hasData) return NextResponse.json({ reply: `${hello}I have no transactions yet. Upload a statement or paste a bank SMS in Ledger and I will break it down.`, agent: "ANALYST", chips: ["How do I add a statement?"] });
       const top = f.categories.filter(c => !/^Rent/.test(c.category)).slice(0, 3).map(c => `${c.category} ${aed(c.total)}`).join(", ");
-      const reply = `${hello}You spent ${aed(f.spentTotal)} in ${f.month}, ${aed(f.mustHaveSpend)} on must-haves like transport, health and bills, and ${aed(f.flexibleSpend)} on flexible wants. Biggest categories: ${top || "none yet"}.`;
+      const reply = `${hello}You spent ${aed(f.spentTotal)} in ${monthLabel(f.month)}, ${aed(f.mustHaveSpend)} on must-haves like transport, health and bills, and ${aed(f.flexibleSpend)} on flexible wants. Biggest categories: ${top || "none yet"}.`;
       return NextResponse.json({ reply, agent: "ANALYST", chips: chipsFor("spend", { hasRent: r.hasRent, hasData: true }) });
     }
 
@@ -123,7 +189,7 @@ export async function POST(req: NextRequest) {
     const key = pickAgent(message, body.activeAgent);
     const agent = AGENTS[key];
     const info = personaInfo(profile);
-    const sys = `${agent.systemPrompt}\n\n${STYLE_RULES}\n\n${info.toneHint}\n\nCONTEXT: FIRST_MESSAGE=${first ? "yes" : "no"}; ALLOW_SLANG=${slang || "none"}.\n\nFACTS:\n${factsBlock(profile, txs, bills)}\nGoals: ${goals.length ? goals.map(g => `${g.name} (saved ${aed(g.saved)} of ${aed(g.target)})`).join("; ") : "none set"}.`;
+    const sys = `${agent.systemPrompt}\n\n${STYLE_RULES}\n\n${info.toneHint}\n\nCONTEXT: FIRST_MESSAGE=${first ? "yes" : "no"}; ALLOW_SLANG=${slang || "none"}; USER_LIFE_SITUATION=${info.label}.\n\nFACTS:\n${factsBlock(profile, txs, bills)}\nGoals (money already set aside, NOT spendable cash): ${goals.length ? goals.map(g => `${g.name} (saved ${aed(g.saved)} of ${aed(g.target)})`).join("; ") : "none set"}.`;
     const messages: any[] = [
       { role: "system", content: sys },
       ...history.filter(h => h && (h.role === "user" || h.role === "assistant")).map(h => ({ role: h.role, content: String(h.content).slice(0, 600) })),
@@ -142,15 +208,21 @@ export async function POST(req: NextRequest) {
       try { out = await run(model); if (out && cleanReply(out, first, slang).length > 1) break; } catch (e: any) { lastErr = e; await new Promise(r2 => setTimeout(r2, 600)); }
     }
     let reply = cleanReply(out, first, slang);
-    // The chat cannot write. Never let the model claim it saved something.
-    if (CLAIMS_WRITE.test(reply)) {
-      reply = "I cannot save anything from a plain answer. To add an expense, tell me the amount and the merchant, for example: add dinner 85 AED. I will show a card to confirm before anything is saved.";
+    // The chat cannot write. Never let the model claim it saved something, and never let it state facts it cannot know.
+    if (CLAIMS_WRITE.test(reply) || CLAIMS_WRITE_EXTRA.test(reply)) {
+      reply = "I cannot save anything from a plain answer, and nothing was saved. To add an expense just say it, like: spent 15 on karak chai. For a goal say: set a goal of 5,000 AED for a laptop. I will show a card to confirm before anything is saved.";
+    } else if (RISKY_CLAIM.test(reply)) {
+      reply = SAFETY_REPLY;
+    } else if (GROCERY_ZERO.test(reply)) {
+      reply = "Most groceries in the UAE carry 5% VAT. A few items are zero-rated or exempt, so check the receipt.";
     }
+    if (/lost my job|laid off|got fired|stress|anxious|worried|broke\b|can'?t pay|cannot pay|struggl|overwhelm/.test(m) && reply && !/^(i'?m sorry|sorry|that sounds|that is|that\u2019s|i hear)/i.test(reply)) reply = "That sounds stressful, and it is okay to feel that way. " + reply;
+    reply = reply.replace(/\b(20\d\d)-(0[1-9]|1[0-2])(?:-\d{2})?\b/g, (_x, y, mo) => monthLabel(`${y}-${mo}`));
     if (!reply) {
       console.warn("chat failed:", lastErr?.message);
       return NextResponse.json({ error: "The AI is waking up. Try again in a few seconds." }, { status: 503 });
     }
-    return NextResponse.json({ reply, agent: key, chips: chipsFor("general", { hasRent: r.hasRent, hasData: f.hasData }) });
+    return NextResponse.json({ reply, agent: key, chips: chipsFor("general", { hasRent: r.hasRent, hasData: f.hasData }, message) });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || "Something went wrong." }, { status: 500 });
   }
