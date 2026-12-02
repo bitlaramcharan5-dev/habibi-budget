@@ -140,21 +140,19 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
           <Mascot size={38} />
           <div><p className="font-display font-extrabold text-sm leading-none">Habibi</p><p className="text-[10px] text-brand-muted mt-1">{roast ? "Roast mode" : "Your money buddy"}</p></div>
         </div>
-        <button onClick={() => setRoast(!roast)} aria-pressed={roast} className={`flex items-center gap-1.5 px-3 py-2 rounded-full border text-[11px] font-bold ${roast ? "bg-brand-bright text-white border-brand-bright" : "bg-[var(--card)] border-brand-line"}`}>
+      </div>
+
+      <div className="flex flex-wrap px-3 py-2.5 gap-2">
+        {(["AUTO", "COACH", "ANALYST", "SCOUT", "SHEIKH", "ACCOUNTANT"] as const).map(k => (
+          <button key={k} onClick={() => setForced(k)} className={`chip flex items-center gap-1.5 px-3.5 py-2 text-[11px] font-semibold whitespace-nowrap ${forced === k && !roast ? "chip-active" : ""}`}>
+            {k === "AUTO" ? <Sparkles className="h-3.5 w-3.5" /> : (() => { const I = AGENT_ICON[k]; return <I className="h-3.5 w-3.5" />; })()}
+            {k === "AUTO" ? "Auto" : AGENTS[k].name}
+          </button>
+        ))}
+        <button onClick={() => setRoast(!roast)} aria-pressed={roast} className={`chip flex items-center gap-1.5 px-3.5 py-2 text-[11px] font-semibold whitespace-nowrap ${roast ? "chip-active" : ""}`}>
           <Flame className="h-3.5 w-3.5" />Roast mode
         </button>
       </div>
-
-      {!roast && (
-        <div className="flex flex-wrap px-3 py-2.5 gap-2">
-          {(["AUTO", "COACH", "ANALYST", "SCOUT", "SHEIKH", "ACCOUNTANT"] as const).map(k => (
-            <button key={k} onClick={() => setForced(k)} className={`chip flex items-center gap-1.5 px-3.5 py-2 text-[11px] font-semibold whitespace-nowrap ${forced === k ? "chip-active" : ""}`}>
-              {k === "AUTO" ? <Sparkles className="h-3.5 w-3.5" /> : (() => { const I = AGENT_ICON[k]; return <I className="h-3.5 w-3.5" />; })()}
-              {k === "AUTO" ? "Auto" : AGENTS[k].name}
-            </button>
-          ))}
-        </div>
-      )}
 
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
         {messages.length === 0 && (
