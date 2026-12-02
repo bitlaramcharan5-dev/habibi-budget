@@ -8,7 +8,9 @@ import { Send, Flame, ArrowUpRight, RotateCcw, Sparkles, Palmtree, BarChart3, Ti
 
 const AGENT_ICON: Record<string, React.ComponentType<any>> = { ORCHESTRATOR: Palmtree, SAVAGE_HABIBI: Flame, ANALYST: BarChart3, COACH: Timer, SCOUT: Compass, SHEIKH: Crown, ACCOUNTANT: Scale };
 import { Profile, Tx, Bill, personaInfo, spendOf, isIncome } from "@/lib/finance";
+import { extras } from "@/lib/extras";
 import Mascot from "./Mascot";
+import AgentsTour from "./AgentsTour";
 
 interface ChatMessage { id: string; sender: "ai" | "user"; text: string; agent?: AgentKey; chips?: string[]; failed?: boolean }
 
@@ -18,6 +20,9 @@ const uid = () => Math.random().toString(36).slice(2);
 export default function ChatHubView({ userProfile, transactions, bills, learned, userId, demoMode }: { userProfile: Profile; transactions: Tx[]; bills: Bill[]; learned: Record<string, string>; userId: string | null; demoMode: boolean }) {
   const [forced, setForced] = useState<"AUTO" | AgentKey>("AUTO");
   const [roast, setRoast] = useState(false);
+  const [showAgentsTour, setShowAgentsTour] = useState(false);
+  useEffect(() => { try { if (!localStorage.getItem("habibi_agents_tour_seen")) setShowAgentsTour(true); } catch (e) {} }, []);
+  const closeAgentsTour = () => { try { localStorage.setItem("habibi_agents_tour_seen", "1"); } catch (e) {} setShowAgentsTour(false); };
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
@@ -92,7 +97,7 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
       for (let attempt = 0; attempt < 3 && !ok; attempt++) {
         try {
           const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ message: text, history, activeAgent: roast ? "SAVAGE_HABIBI" : forced, userProfile, transactions: transactions.slice(0, 300), bills, learned }) });
+            body: JSON.stringify({ message: text, history, activeAgent: roast ? "SAVAGE_HABIBI" : forced, userProfile, transactions: transactions.slice(0, 300), bills, learned, goals: extras.goals() }) });
           data = await res.json().catch(() => ({}));
           ok = res.ok && !!data.reply;
           if (!ok && ![502, 503, 504].includes(res.status)) break;
@@ -204,6 +209,7 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
         </div>
         <p className="text-[10px] text-brand-muted text-center mt-2">AI can make mistakes. Educational guidance, not financial advice.</p>
       </div>
+      {showAgentsTour && <AgentsTour onClose={closeAgentsTour} onAsk={(t) => setInput(t)} />}
     </div>
   );
 }

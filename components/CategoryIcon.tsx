@@ -4,7 +4,8 @@ import {
   Banknote, Home, Receipt, Lightbulb, Flame, Armchair, Smartphone, Wifi, Tv, ShieldCheck, Landmark, FileText,
   ShoppingCart, UtensilsCrossed, Coffee, Bike, Fuel, CarTaxiFront, TrainFront, ParkingMeter, Car, ShoppingBag,
   Package, Gift, Music, Dumbbell, Stethoscope, Baby, HandHeart, GraduationCap, BookOpen, Clapperboard, Plane,
-  Hotel, Scissors, Sparkles, HandCoins, PiggyBank, TrendingUp, CreditCard, Wallet, Laptop, Gem, LifeBuoy, Target
+  Hotel, Scissors, Sparkles, HandCoins, PiggyBank, TrendingUp, CreditCard, Wallet, Laptop, Gem, LifeBuoy, Target,
+  KeyRound, Siren, CarFront, SquareUserRound, SprayCan, Gamepad2, Newspaper, Glasses, HeartPulse, PawPrint, Martini, MoonStar
 } from "lucide-react";
 
 const MAP: Record<string, React.ComponentType<any>> = {
@@ -30,6 +31,10 @@ const MAP: Record<string, React.ComponentType<any>> = {
   "Hobbies": Sparkles, "Dining Out Events": Sparkles, "Donations & Charity": HandHeart,
   "Savings": PiggyBank, "Investments": TrendingUp, "Loan & EMI": Landmark, "Credit Card Payments": CreditCard,
   "ATM Withdrawals": Banknote, "Transfers": Wallet, "BNPL": Receipt, "Uncategorized": Package,
+  "Deposits & Agency Fees": KeyRound, "Fines & Penalties": Siren, "Car Rental & Sharing": CarFront,
+  "Driving School & Licence": SquareUserRound, "Jewellery, Watches & Gold": Gem, "Perfume & Oud": SprayCan,
+  "Gaming": Gamepad2, "Memberships & News": Newspaper, "Optical & Vision": Glasses, "Therapy & Wellness": HeartPulse,
+  "Pets": PawPrint, "Nightlife & Bars": Martini, "Religious Travel & Events": MoonStar,
 };
 
 const GOAL_MAP: Record<string, React.ComponentType<any>> = {

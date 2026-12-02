@@ -3,7 +3,7 @@ import React from "react";
 
 import { useState, useEffect } from "react";
 import { AGENTS } from "@/lib/agents";
-import { LogOut, PlayCircle, Mail, Wallet, Home, Users, MapPin, Pencil, Bell, BellRing, Briefcase, GraduationCap, Rocket} from "lucide-react";
+import { LogOut, PlayCircle, Mail, Wallet, Home, Users, MapPin, Pencil, Bell, BellRing, Briefcase, GraduationCap, Rocket, ChevronDown, Palmtree, Flame, Timer, BarChart3, Compass, Crown, Scale} from "lucide-react";
 
 const PERSONA_ICON: Record<string, React.ComponentType<any>> = { Salaried: Briefcase, Student: GraduationCap, Homemaker: Home, "Self-employed": Rocket };
 import { personaInfo, aed, rentFacts } from "@/lib/finance";
@@ -13,12 +13,17 @@ import { Sheet } from "@/components/ui";
 
 export const AGENT_GUIDE: { key: keyof typeof AGENTS; who: string; helps: string; ask: string }[] = [
   { key: "ORCHESTRATOR", who: "Your main buddy.", helps: "Answers quick money questions and quietly brings in the right specialist.", ask: "Where did my money go?" },
+  { key: "SAVAGE_HABIBI", who: "The roaster. Switch on Roast mode in Chat.", helps: "Teases your spending habits with a smile, using your real numbers. Fun, never mean.", ask: "Roast my spending" },
   { key: "COACH", who: "Savings coach.", helps: "One small task at a time, based on your numbers.", ask: "Help me save more" },
   { key: "ANALYST", who: "Spending analyst.", helps: "Explains your categories and top merchants.", ask: "What was my biggest category?" },
   { key: "SCOUT", who: "Everyday savings.", helps: "General ways to spend less on a category.", ask: "How can I spend less on delivery?" },
   { key: "SHEIKH", who: "Saving habits guide.", helps: "Emergency funds and goal-based saving. Education only.", ask: "How big should my emergency fund be?" },
   { key: "ACCOUNTANT", who: "VAT basics.", helps: "5% VAT maths on amounts you give.", ask: "How much VAT is on 2,000 AED?" }
 ];
+
+export const AGENT_ICON: Record<string, any> = {
+  ORCHESTRATOR: Palmtree, SAVAGE_HABIBI: Flame, COACH: Timer, ANALYST: BarChart3, SCOUT: Compass, SHEIKH: Crown, ACCOUNTANT: Scale
+};
 
 export const TOUR_STEPS: { title: string; body: string }[] = [
   { title: "Welcome to Habibi Budget", body: "A money app built for life in the UAE. Everything is in AED, and every number is worked out by the app, so it always adds up." },
@@ -52,6 +57,7 @@ export default function ProfileView({ profile, email, demoMode, onSignOut, onOpe
   profile: any; email: string | null; demoMode: boolean; onSignOut: () => void; onOpenTour: () => void; onUpdate: (patch: any) => void; dark?: boolean; onToggleTheme?: () => void;
 }) {
   const [edit, setEdit] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<NotifPrefs>(extras.prefs());
   const [perm, setPerm] = useState<string>("default");
   const [f, setF] = useState<any>({});
@@ -114,6 +120,40 @@ export default function ProfileView({ profile, email, demoMode, onSignOut, onOpe
       </div>
 
       <button onClick={onOpenTour} className="btn-ghost w-full rounded-2xl py-3.5 flex items-center justify-center gap-2 font-bold text-sm"><PlayCircle className="h-5 w-5" />Take the 1 minute tour</button>
+
+      {/* Agents guide */}
+      <div className="fade-up fade-up-4">
+        <p className="eyebrow mb-1">Meet your 7 helpers</p>
+        <p className="text-xs text-brand-muted mb-3">Tap a helper to see who it is and how it helps. You talk to all of them in Chat.</p>
+        <div className="space-y-2.5">
+          {AGENT_GUIDE.map(a => {
+            const ag = AGENTS[a.key];
+            const isOpen = open === a.key;
+            const AgentIcon = AGENT_ICON[a.key] || Palmtree;
+            return (
+              <div key={a.key} className="card overflow-hidden">
+                <button onClick={() => setOpen(isOpen ? null : a.key)} className="w-full flex items-center justify-between px-4 py-3.5 text-left">
+                  <div className="flex items-center gap-3">
+                    <span className="w-9 h-9 rounded-full bg-brand-foam flex items-center justify-center shrink-0"><AgentIcon className="h-4 w-4 text-brand-bright" strokeWidth={1.8} /></span>
+                    <div>
+                      <p className="font-display font-bold text-sm">{ag.name}</p>
+                      <p className="text-[11px] text-brand-muted">{ag.role}</p>
+                    </div>
+                  </div>
+                  <ChevronDown className={`h-4 w-4 text-brand-muted transition ${isOpen ? "rotate-180" : ""}`} />
+                </button>
+                {isOpen && (
+                  <div className="px-4 pb-4 space-y-2 text-[13px] text-brand-muted leading-snug">
+                    <p><span className="font-semibold text-brand-ink">Who: </span>{a.who}</p>
+                    <p><span className="font-semibold text-brand-ink">How it helps: </span>{a.helps}</p>
+                    <p><span className="font-semibold text-brand-ink">Try asking: </span>&ldquo;{a.ask}&rdquo;</p>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
 
       <button onClick={onSignOut} className="w-full rounded-2xl py-3.5 border border-transparent text-[#0476D0] bg-[rgba(4,118,208,0.10)] flex items-center justify-center gap-2 font-bold text-sm hover:bg-[rgba(4,118,208,0.18)]">
         <LogOut className="h-4 w-4" /><span>{demoMode ? "Exit demo and clear data" : "Sign out"}</span>

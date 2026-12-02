@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { demoStore } from "@/lib/storage";
 import { extras, Goal, InboxItem, Budget } from "@/lib/extras";
@@ -102,12 +102,15 @@ export default function Home_() {
   const [inbox, setInbox] = useState<InboxItem[]>([]);
   const [showInbox, setShowInbox] = useState(false);
   const [lastImport, setLastImport] = useState<ImportSummary | null>(null);
+  // Show the splash only on the first load. Android Chrome fires an auth event every time the tab comes back from the file picker; a splash then would unmount the Ledger and lose the picked file.
+  const everLoaded = useRef(false);
+  const lastUid = useRef<string | null>(null);
 
   const loadExtras = () => { setBills(extras.bills()); setGoals(extras.goals()); setBudgets(extras.budgets()); setBudgetsNext(extras.budgetsNext()); setLearned(loadLearned()); setInbox(extras.inbox()); };
   const withExtra = (p: any) => { try { return { ...p, ...JSON.parse(localStorage.getItem(EXTRA_KEY) || "{}") }; } catch { return p; } };
 
   const fetchData = useCallback(async () => {
-    setLoading(true);
+    if (!everLoaded.current) { setLoading(true); everLoaded.current = true; }
     loadExtras();
     const loadDemo = () => { setDemoMode(true); setProfile(demoStore.loadProfile()); setTransactions(demoStore.loadTransactions()); };
     if (!isSupabaseConfigured) {
@@ -115,8 +118,8 @@ export default function Home_() {
       setLoading(false); return;
     }
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { if (demoStore.isDemo()) loadDemo(); else setNeedsAuth(true); setLoading(false); return; }
-    setNeedsAuth(false); setUserId(user.id); setEmail(user.email || null);
+    if (!user) { lastUid.current = null; if (demoStore.isDemo()) loadDemo(); else setNeedsAuth(true); setLoading(false); return; }
+    lastUid.current = user.id; setNeedsAuth(false); setUserId(user.id); setEmail(user.email || null);
     // Goals, bills and budgets follow the account. Use the saved copy when there is one;
     // otherwise move what this device already holds up to the account (one-time migration).
     {
@@ -155,7 +158,11 @@ export default function Home_() {
   useEffect(() => {
     fetchData();
     if (isSupabaseConfigured) {
-      const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => { if (event === "USER_UPDATED" || event === "TOKEN_REFRESHED") return; fetchData(); });
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+        if (event === "USER_UPDATED" || event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") return;
+        if (event === "SIGNED_IN" && session?.user?.id && session.user.id === lastUid.current) return;
+        fetchData();
+      });
       return () => subscription.unsubscribe();
     }
   }, [fetchData]);

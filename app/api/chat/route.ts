@@ -53,6 +53,7 @@ export async function POST(req: NextRequest) {
     const history: { role: string; content: string }[] = Array.isArray(body.history) ? body.history.slice(-10) : [];
     const profile: Profile = body.userProfile || ({} as Profile);
     const bills: Bill[] = Array.isArray(body.bills) ? body.bills : [];
+    const goals: { name: string; target: number; saved: number }[] = (Array.isArray(body.goals) ? body.goals : []).slice(0, 8).map((g: any) => ({ name: String(g?.name || "").slice(0, 40), target: Number(g?.target) || 0, saved: Number(g?.saved) || 0 })).filter((g: any) => g.name);
     const txs: Tx[] = (Array.isArray(body.transactions) ? body.transactions : []).slice(0, 300).map((t: any) => ({
       merchant: String(t?.merchant || "?"), amount: Number(t?.amount) || 0, date: String(t?.date || "").slice(0, 10),
       category: normalizeCategory(String(t?.merchant || ""), String(t?.category || ""), body.learned)
@@ -69,7 +70,7 @@ export async function POST(req: NextRequest) {
     const m = message.toLowerCase();
 
     // ---- Answers the code can give exactly. The model never touches these numbers. ----
-    if (/afford|can i (buy|get|spend|splurge)|should i (buy|get|spend)|worth (it|buying)|ok to (buy|spend)|enough (money )?(for|to)/.test(m)) {
+    if (/afford|(?<!how )(?<!what )can i (buy|get|splurge|spend (aed )?\d)|should i (buy|get|spend (aed )?\d)|worth (it|buying)|ok to (buy|spend)|enough (money )?(for|to)/.test(m)) {
       const amt = extractAmount(message);
       if (!amt) return NextResponse.json({ reply: `${hello}How much is it, in AED? I will check it against what is left this month.`, agent: "ORCHESTRATOR", chips: ["Can I afford 500 AED?", "Can I afford 2,500 AED?", "Can I afford 100 AED?"] });
       const a = canAfford(profile, txs, amt, bills);
@@ -84,7 +85,7 @@ export async function POST(req: NextRequest) {
     if (/where did (my )?money go|biggest (category|spend|expense)|top (category|categories|spending)|how much (did i|have i) spen[dt]|what did i spend/.test(m)) {
       if (!f.hasData) return NextResponse.json({ reply: `${hello}I have no transactions yet. Upload a statement or paste a bank SMS in Ledger and I will break it down.`, agent: "ANALYST", chips: ["How do I add a statement?"] });
       const top = f.categories.filter(c => !/^Rent/.test(c.category)).slice(0, 3).map(c => `${c.category} ${aed(c.total)}`).join(", ");
-      const reply = `${hello}You spent ${aed(f.spentTotal)} in ${f.month}, ${aed(f.variableSpend)} of it everyday spending. Biggest everyday categories: ${top || "none yet"}.`;
+      const reply = `${hello}You spent ${aed(f.spentTotal)} in ${f.month}, ${aed(f.mustHaveSpend)} on must-haves like transport, health and bills, and ${aed(f.flexibleSpend)} on flexible wants. Biggest categories: ${top || "none yet"}.`;
       return NextResponse.json({ reply, agent: "ANALYST", chips: chipsFor("spend", { hasRent: r.hasRent, hasData: true }) });
     }
 
@@ -94,7 +95,7 @@ export async function POST(req: NextRequest) {
     const key = pickAgent(message, body.activeAgent);
     const agent = AGENTS[key];
     const info = personaInfo(profile);
-    const sys = `${agent.systemPrompt}\n\n${STYLE_RULES}\n\n${info.toneHint}\n\nCONTEXT: FIRST_MESSAGE=${first ? "yes" : "no"}; ALLOW_SLANG=${slang || "none"}.\n\nFACTS:\n${factsBlock(profile, txs, bills)}`;
+    const sys = `${agent.systemPrompt}\n\n${STYLE_RULES}\n\n${info.toneHint}\n\nCONTEXT: FIRST_MESSAGE=${first ? "yes" : "no"}; ALLOW_SLANG=${slang || "none"}.\n\nFACTS:\n${factsBlock(profile, txs, bills)}\nGoals: ${goals.length ? goals.map(g => `${g.name} (saved ${aed(g.saved)} of ${aed(g.target)})`).join("; ") : "none set"}.`;
     const messages: any[] = [
       { role: "system", content: sys },
       ...history.filter(h => h && (h.role === "user" || h.role === "assistant")).map(h => ({ role: h.role, content: String(h.content).slice(0, 600) })),

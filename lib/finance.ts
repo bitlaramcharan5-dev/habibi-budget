@@ -114,9 +114,15 @@ export function rentFacts(p: Profile, today = todayISO()): RentFacts {
 // ---------- the month ----------
 const FIXED_CATS = ["Rent", "Rent Cheques", "Remittance", "Transfers", "Credit Card Payments", "Savings", "Investments"];
 
+// Needs vs wants. Medical, transport (rides, taxi, fuel, car), bills, groceries, school and loans are
+// must-haves: the app never treats them as spending to cut, and an unexpected one is an emergency.
+const MUST_GROUPS = ["Housing", "Bills & Telecom", "Health", "Transport", "Education"];
+const MUST_EXTRA = ["Groceries", "Kids & School Fees", "Nanny & Maid", "Baby & Kids Items", "Loan & EMI", "Remittance"];
+export const isMustHave = (cat: string): boolean => cat !== "Furniture & Home" && cat !== "Fitness & Sports" && cat !== "Pets" && (MUST_GROUPS.includes(CATEGORY_GROUP[cat] || "") || MUST_EXTRA.includes(cat));
+
 export interface CatTotal { category: string; total: number; planned?: number; over?: number }
 export interface MonthFacts {
-  month: string; income: number; statedIncome: number; spentTotal: number; variableSpend: number;
+  month: string; income: number; statedIncome: number; spentTotal: number; variableSpend: number; mustHaveSpend: number; flexibleSpend: number;
   rentMonthly: number; remittance: number; billsMonthly: number; fixed: number;
   cashAfterFixed: number; safeLeft: number; buffer: number; dailySafe: number; daysLeft: number;
   categories: CatTotal[]; topMerchants: { merchant: string; total: number; count: number }[];
@@ -138,14 +144,14 @@ export function monthFacts(p: Profile, txs: Tx[], bills: Bill[] = [], today = to
   const statementIncome = rows.filter(isIncome).reduce((s, t) => s + Number(t.amount), 0);
   const byCat: Record<string, number> = {};
   const byMerch: Record<string, { total: number; count: number }> = {};
-  let spentTotal = 0, variable = 0;
+  let spentTotal = 0, variable = 0, must = 0;
   for (const t of rows) {
     const s = spendOf(t);
     if (!s) continue;
     const c = normalizeCategory(t.merchant, t.category);
     byCat[c] = (byCat[c] || 0) + s;
     spentTotal += s;
-    if (!FIXED_CATS.includes(c)) variable += s;
+    if (!FIXED_CATS.includes(c)) { variable += s; if (isMustHave(c)) must += s; }
     const k = String(t.merchant).slice(0, 40);
     byMerch[k] = byMerch[k] || { total: 0, count: 0 };
     byMerch[k].total += s; byMerch[k].count++;
@@ -169,7 +175,7 @@ export function monthFacts(p: Profile, txs: Tx[], bills: Bill[] = [], today = to
   }).sort((a, b) => b.total - a.total);
   const topMerchants = Object.entries(byMerch).map(([merchant, v]) => ({ merchant, ...v })).sort((a, b) => b.total - a.total).slice(0, 5);
   return {
-    month, income, statedIncome, spentTotal, variableSpend: variable, rentMonthly: rent.monthly, remittance, billsMonthly, fixed,
+    month, income, statedIncome, spentTotal, variableSpend: variable, mustHaveSpend: must, flexibleSpend: Math.max(0, variable - must), rentMonthly: rent.monthly, remittance, billsMonthly, fixed,
     cashAfterFixed, safeLeft, buffer, dailySafe: Math.max(0, (safeLeft - buffer) / daysLeft), daysLeft, categories, topMerchants,
     statementIncome, txCount: rows.length, hasData: rows.length > 0, savingsRate: income > 0 ? Math.max(0, safeLeft) / income : 0
   };
@@ -212,7 +218,7 @@ export function nudges(p: Profile, txs: Tx[], bills: Bill[] = [], today = todayI
   const rent = rentFacts(p, today);
   const out: Nudge[] = [];
   if (rent.hasRent && rent.daysToNext !== null && rent.daysToNext <= 30) out.push({ tone: "warn", text: `Rent cheque of ${aed(rent.perCheque)} is due in ${rent.daysToNext} days${rent.estimated ? " (date estimated, set it in Profile)" : ""}.` });
-  for (const c of f.categories) if (c.over !== undefined && c.over >= 0.2 && c.total > 100) out.push({ tone: "warn", text: `${c.category} is ${Math.round(c.over * 100)}% over plan: ${aed(c.total)} against about ${aed(c.planned || 0)}.` });
+  for (const c of f.categories) if (!isMustHave(c.category) && c.over !== undefined && c.over >= 0.2 && c.total > 100) out.push({ tone: "warn", text: `${c.category} is ${Math.round(c.over * 100)}% over plan: ${aed(c.total)} against about ${aed(c.planned || 0)}.` });
   if (f.hasData && f.safeLeft < 0) out.push({ tone: "warn", text: `You are ${aed(-f.safeLeft)} over this month after rent and fixed costs.` });
   else if (f.hasData && f.safeLeft > f.buffer) out.push({ tone: "good", text: `On track: ${aed(f.safeLeft)} left this month, about ${aed(f.dailySafe)} a day.` });
   if (f.statementIncome > 0 && f.statedIncome > 0 && Math.abs(f.statementIncome - f.statedIncome) / f.statedIncome > 0.1) out.push({ tone: "info", text: `Your statement shows ${aed(f.statementIncome)} coming in, but your profile says ${aed(f.statedIncome)}. Update your profile if it changed.` });
@@ -237,7 +243,7 @@ export function habibiScore(p: Profile, txs: Tx[], bills: Bill[] = []): number {
   const f = monthFacts(p, txs, bills);
   if (!f.hasData || f.income <= 0) return 75;
   let s = 60 + Math.min(30, Math.round(f.savingsRate * 100));
-  for (const c of f.categories) if (c.over !== undefined && c.over >= 0.2) s -= 4;
+  for (const c of f.categories) if (!isMustHave(c.category) && c.over !== undefined && c.over >= 0.2) s -= 4;
   if (f.safeLeft < 0) s -= 15;
   return Math.max(20, Math.min(98, s));
 }
@@ -257,7 +263,8 @@ export function factsBlock(p: Profile, txs: Tx[], bills: Bill[], today = todayIS
   if (f.hasData) {
     L.push(`Month ${f.month}: spent ${aed(f.spentTotal)} in total, of which ${aed(f.variableSpend)} is everyday spending (not rent or remittance). Money in per statement: ${aed(f.statementIncome)}.`);
     L.push(`Left to spend this month: ${aed(f.safeLeft)} (about ${aed(f.dailySafe)} a day, keeping a ${aed(f.buffer)} buffer).`);
-    L.push("Spending by category: " + (f.categories.map(c => `${c.category} ${aed(c.total)}${c.over !== undefined && c.over >= 0.2 ? ` (${Math.round(c.over * 100)}% over plan)` : ""}`).join("; ") || "none") + ".");
+    L.push(`Must-have spending (needs: medical, transport and rides, fuel, car, bills, fines and penalties, government and bank fees, groceries, school, loans): ${aed(f.mustHaveSpend)}. Flexible spending (wants: cafes, dining, delivery, shopping, streaming, entertainment, travel): ${aed(f.flexibleSpend)}.`);
+    L.push("Spending by category: " + (f.categories.map(c => `${c.category} ${aed(c.total)} [${isMustHave(c.category) ? "must-have" : "flexible"}]${!isMustHave(c.category) && c.over !== undefined && c.over >= 0.2 ? ` (${Math.round(c.over * 100)}% over plan)` : ""}`).join("; ") || "none") + ".");
     L.push("Top merchants: " + f.topMerchants.map(m => `${m.merchant} ${aed(m.total)}`).join("; ") + ".");
   } else L.push("No transactions logged yet. If asked about spending, say so and suggest uploading a statement or adding one.");
   return L.join("\n");

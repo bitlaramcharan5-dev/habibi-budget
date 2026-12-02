@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { AGENTS } from "@/lib/agents";
-import { AGENT_GUIDE } from "@/components/ProfileView";
+import { AGENT_GUIDE, AGENT_ICON } from "@/components/ProfileView";
+import { Palmtree } from "lucide-react";
 
 export default function AgentsTour({ onClose, onAsk }: { onClose: () => void; onAsk: (text: string) => void }) {
   const [i, setI] = useState(0);
@@ -18,8 +19,8 @@ export default function AgentsTour({ onClose, onAsk }: { onClose: () => void; on
           <p className="eyebrow">Meet your helpers {i + 1} of {total}</p>
           <button onClick={onClose} className="text-xs font-semibold text-brand-muted">Skip</button>
         </div>
-        <div className="flex items-center space-x-3">
-          <span className="text-4xl">{a.icon}</span>
+        <div className="flex items-center gap-3">
+          {(() => { const I = AGENT_ICON[g.key] || Palmtree; return <span className="w-12 h-12 rounded-2xl bg-brand-foam flex items-center justify-center shrink-0"><I className="h-6 w-6 text-brand-bright" strokeWidth={1.8} /></span>; })()}
           <h2 className="font-display text-2xl font-bold text-brand-ink">{a.name}</h2>
         </div>
         <p className="text-sm font-semibold text-brand-ink mt-3">{g.who}</p>
