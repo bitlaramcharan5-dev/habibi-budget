@@ -246,7 +246,7 @@ export function learnCategory(merchant: string, category: string): Learned {
 // A plain-text dump of the category list, used for the README and the in-app "Categories" help screen.
 export function categoryListText(): string {
   const groups: Record<string, string[]> = {};
-  for (const c of CATEGORY_DEFS) (groups[c.group] = groups[c.group] || []).push(`${c.emoji} ${c.name}`);
+  for (const c of CATEGORY_DEFS) (groups[c.group] = groups[c.group] || []).push(c.name);
   return Object.entries(groups).map(([g, items]) => `${g}: ${items.join(", ")}`).join("\n");
 }
 

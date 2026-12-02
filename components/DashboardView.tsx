@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Plus, Upload, Bell, Sparkles, CalendarClock, Target, TrendingDown, Wallet, ShieldCheck, AlertTriangle, ChevronRight, Check, Sun, Moon, Receipt} from "lucide-react";
-import { Profile, Tx, Bill, monthFacts, rentFacts, canAfford, extractAmount, nudges, upcoming, personaInfo, aed, fmt, CATEGORY_EMOJI, CATEGORY_COLOR, isIncome, spendOf, habibiScore } from "@/lib/finance";
+import { Profile, Tx, Bill, monthFacts, rentFacts, canAfford, extractAmount, nudges, upcoming, personaInfo, aed, fmt, CATEGORY_COLOR, isIncome, spendOf, habibiScore } from "@/lib/finance";
 import { Goal } from "@/lib/extras";
 import { CountUp, Progress, EmptyState, Ring} from "@/components/ui";
 import CategoryIcon, { GoalIcon } from "./CategoryIcon";
@@ -34,7 +34,7 @@ export default function DashboardView({ profile, transactions, bills, goals, unr
     <div className="p-4 space-y-5 max-w-md mx-auto tab-enter">
       <div className="flex justify-between items-start pt-1">
         <div>
-          <p className="eyebrow">{info.emoji} {info.plan}</p>
+          <p className="eyebrow">{info.plan}</p>
           <h1 className="font-display text-[28px] font-bold tracking-tight mt-1">Hey, {firstName}</h1>
           <p className="text-xs text-brand-muted mt-1 max-w-[230px]">{info.tagline}</p>
         </div>

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Upload, Lock, ClipboardPaste, Plus, Trash2, Pencil, Search, FileText, CheckCircle2, AlertCircle, Sparkles, Palmtree} from "lucide-react";
 import MerchantAvatar from "./MerchantAvatar";
-import { CATEGORY_DEFS, CATEGORY_EMOJI, CATEGORY_COLOR, CATEGORY_GROUP, normalizeCategory, isIncome, aed } from "@/lib/finance";
+import { CATEGORY_DEFS, CATEGORY_COLOR, CATEGORY_GROUP, normalizeCategory, isIncome, aed } from "@/lib/finance";
 import { Sheet, EmptyState } from "@/components/ui";
 
 type PendingFile = { name: string; ext: string; buffer: ArrayBuffer | null; text: string | null };
@@ -19,7 +19,7 @@ function CategorySelect({ value, onChange, className = "" }: { value: string; on
     <select value={value} onChange={e => onChange(e.target.value)} className={className}>
       {GROUPS.map(g => (
         <optgroup key={g} label={g}>
-          {CATEGORY_DEFS.filter(c => c.group === g).map(c => <option key={c.name} value={c.name}>{c.emoji} {c.name}</option>)}
+          {CATEGORY_DEFS.filter(c => c.group === g).map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
         </optgroup>
       ))}
     </select>
@@ -463,7 +463,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
                 <p className="eyebrow mb-1.5">{g}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {CATEGORY_DEFS.filter(c => c.group === g).map(c => (
-                    <button key={c.name} onClick={() => { onRecategorize(pickIndex, c.name); setPickIndex(null); }} className={`chip px-3 py-1.5 text-[11px] font-semibold ${transactions[pickIndex].category === c.name ? "chip-active" : ""}`}>{c.emoji} {c.name}</button>
+                    <button key={c.name} onClick={() => { onRecategorize(pickIndex, c.name); setPickIndex(null); }} className={`chip px-3 py-1.5 text-[11px] font-semibold ${transactions[pickIndex].category === c.name ? "chip-active" : ""}`}>{c.name}</button>
                   ))}
                 </div>
               </div>
