@@ -116,6 +116,18 @@ export async function POST(req: NextRequest) {
       const fit = f.income <= 0 ? "Add your income in Profile and I will check it against what you can spare." : perMonth <= left ? `That fits inside the ${aed(f.safeLeft)} you have left to spend this month, so it is doable if you hold your other spending.` : `That is more than the ${aed(f.safeLeft)} you have left to spend this month, so you would need to cut spending or stretch the time.`;
       return ret(`To save ${aed(goalAmt)} in ${n} ${unit}${n > 1 ? "s" : ""} you need about ${aed(perMonth)} a month, around ${aed(perMonth / 30)} a day. ${fit}`, { agent: "COACH", chips: ["Where did my money go?", "Can I afford 500 AED?"] });
     }
+    // Budget plan: the code does the split, never the model.
+    if (/\b(budget plan|plan for my salary|make (me )?a budget|budget for my salary|how should i split my salary)\b/.test(m)) {
+      const inc = f.income;
+      if (!(inc > 0)) return ret("Add your monthly income in Profile and I will build a plan around it.", { agent: "COACH", chips: ["My salary is 8,000 AED"] });
+      const needs = inc * 0.5, wants = inc * 0.3, save = inc * 0.2;
+      const rentLine = r.hasRent ? ` Your rent takes ${aed(r.monthly)} of the needs share${r.monthly > needs ? ", which is already over 50%, so wants and savings will need to flex" : `, leaving ${aed(needs - r.monthly)} for food, transport and bills`}.` : "";
+      return ret(`A simple 50/30/20 plan on ${aed(inc)} a month: needs ${aed(needs)}, wants ${aed(wants)}, savings ${aed(save)}.${rentLine} It is a guide, not financial advice.`, { agent: "COACH", chips: ["Where did my money go?", "Help me save more"] });
+    }
+    // Investment questions with no amount are not purchases.
+    if (/\b(should i|can i|is it (good|worth)|good (idea|time)) (to )?(buy|invest in|get)\b[^.?]*\b(crypto|bitcoin|btc|ethereum|stocks?|shares?|gold|forex|nft)\b/.test(m) && !/\d/.test(m)) {
+      return ret("I can't tell you what to buy. Crypto and stocks can lose value fast, so only use money you could lose, after your rent, bills and an emergency fund are covered. This is education, not financial advice.", { agent: "SHEIKH", chips: ["Where did my money go?", "Help me save more"] });
+    }
     // "Mark rent as paid": propose the rent cheque from the Profile as an expense card. Nothing is saved until the user taps Confirm.
     if (/\b(rent|cheque|chq)\b/.test(m) && /\b(mark|marked|paid|pay|paying|record|log|add|done)\b/.test(m) && !/\d/.test(m) && !QUESTION_RE.test(m)) {
       if (!r.hasRent) return NextResponse.json({ reply: `${hello}You have no rent saved yet. Add it in Profile, or tell me the amount, like: paid 4000 rent.`, agent: "ORCHESTRATOR", chips: ["Paid 4000 rent"] });
