@@ -59,6 +59,7 @@ function chipsFor(intent: string, facts: { hasRent: boolean; hasData: boolean },
   return ["Where did my money go?", "Help me save more"];
 }
 
+const QUESTION_RE = /^\s*(how|what|when|where|why|which|can|could|should|is|are|do|does|will|tell me|explain)\b/;
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -114,6 +115,13 @@ export async function POST(req: NextRequest) {
       const left = Math.max(0, f.safeLeft);
       const fit = f.income <= 0 ? "Add your income in Profile and I will check it against what you can spare." : perMonth <= left ? `That fits inside the ${aed(f.safeLeft)} you have left to spend this month, so it is doable if you hold your other spending.` : `That is more than the ${aed(f.safeLeft)} you have left to spend this month, so you would need to cut spending or stretch the time.`;
       return ret(`To save ${aed(goalAmt)} in ${n} ${unit}${n > 1 ? "s" : ""} you need about ${aed(perMonth)} a month, around ${aed(perMonth / 30)} a day. ${fit}`, { agent: "COACH", chips: ["Where did my money go?", "Can I afford 500 AED?"] });
+    }
+    // "Mark rent as paid": propose the rent cheque from the Profile as an expense card. Nothing is saved until the user taps Confirm.
+    if (/\b(rent|cheque|chq)\b/.test(m) && /\b(mark|marked|paid|pay|paying|record|log|add|done)\b/.test(m) && !/\d/.test(m) && !QUESTION_RE.test(m)) {
+      if (!r.hasRent) return NextResponse.json({ reply: `${hello}You have no rent saved yet. Add it in Profile, or tell me the amount, like: paid 4000 rent.`, agent: "ORCHESTRATOR", chips: ["Paid 4000 rent"] });
+      const today = new Date().toISOString().slice(0, 10);
+      const prop = { merchant: "Rent", amount: -Math.abs(Math.round(r.perCheque * 100) / 100), category: "Rent", date: today, kind: "expense" as const, note: `Rent cheque from your Profile (${r.cheques} cheque${r.cheques > 1 ? "s" : ""} a year)` };
+      return NextResponse.json({ reply: `${hello}Nothing is saved yet. This is your rent cheque from Profile. Tap Confirm to record it as paid, or Cancel.`, agent: "ORCHESTRATOR", proposal: prop, chips: [] });
     }
     // Add requests: the chat never writes. It proposes, and the user taps to confirm on screen.
     const pr = parseProposal(message);
