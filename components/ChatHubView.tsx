@@ -1,12 +1,14 @@
 "use client";
+import React from "react";
 
 import { useState, useRef, useEffect } from "react";
 import { AGENTS, AgentKey } from "@/lib/agents";
-import AgentsTour from "@/components/AgentsTour";
 import { supabase } from "@/lib/supabase";
-import { Send, Flame, ArrowUpRight, RotateCcw } from "lucide-react";
-import { Profile, Tx, Bill, personaInfo } from "@/lib/finance";
-import { extras } from "@/lib/extras";
+import { Send, Flame, ArrowUpRight, RotateCcw, Sparkles, Palmtree, BarChart3, Timer, Compass, Crown, Scale} from "lucide-react";
+
+const AGENT_ICON: Record<string, React.ComponentType<any>> = { ORCHESTRATOR: Palmtree, SAVAGE_HABIBI: Flame, ANALYST: BarChart3, COACH: Timer, SCOUT: Compass, SHEIKH: Crown, ACCOUNTANT: Scale };
+import { Profile, Tx, Bill, personaInfo, spendOf, isIncome } from "@/lib/finance";
+import Mascot from "./Mascot";
 
 interface ChatMessage { id: string; sender: "ai" | "user"; text: string; agent?: AgentKey; chips?: string[]; failed?: boolean }
 
@@ -17,9 +19,6 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
   const [forced, setForced] = useState<"AUTO" | AgentKey>("AUTO");
   const [roast, setRoast] = useState(false);
   const [input, setInput] = useState("");
-  const [showAgentsTour, setShowAgentsTour] = useState(false);
-  useEffect(() => { try { if (!localStorage.getItem("habibi_agents_tour_seen")) setShowAgentsTour(true); } catch (e) {} }, []);
-  const closeAgentsTour = () => { try { localStorage.setItem("habibi_agents_tour_seen", "1"); } catch (e) {} setShowAgentsTour(false); };
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [slow, setSlow] = useState(false);
@@ -51,16 +50,49 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
     } catch (e) {}
   };
 
+  const aed0 = (n: number) => `AED ${Math.round(Math.abs(n)).toLocaleString()}`;
+  // Offline demo answers: roast-toned when Roast mode is on, straight buddy answers otherwise.
+  const demoReply = (q: string, roastMode: boolean) => {
+    const now = new Date(); const m = now.getMonth(), y = now.getFullYear();
+    const monthTx = transactions.filter(t => { const d = new Date(t.date); return d.getMonth() === m && d.getFullYear() === y; });
+    const spent = monthTx.reduce((s, t) => s + spendOf(t), 0);
+    const byCat: Record<string, number> = {};
+    for (const t of monthTx) { if (!isIncome(t)) byCat[t.category] = (byCat[t.category] || 0) + Math.abs(Number(t.amount) || 0); }
+    const top = Object.entries(byCat).sort((a, b) => b[1] - a[1])[0];
+    const topLine = top ? `${top[0]} is your biggest spend at ${aed0(top[1])}` : "no spends yet";
+    const qq = q.toLowerCase();
+    if (roastMode) {
+      if (top) return `You dropped ${aed0(top[1])} on ${top[0]} this month. Bold. Your wallet just filed a complaint. Total damage so far: ${aed0(spent)}.`;
+      return "Nothing to roast yet. Add a transaction and I'll bring the heat.";
+    }
+    if (/afford/.test(qq)) {
+      const amt = Number((qq.match(/(\d[\d,]*)/) || [])[1]?.replace(/,/g, "")) || 0;
+      return amt > 0
+        ? `You've spent ${aed0(spent)} so far this month. Whether ${aed0(amt)} fits depends on your rent buffer - the "Can I afford this?" check on Home gives the exact verdict.`
+        : "Tell me the amount and I'll check it against your numbers.";
+    }
+    if (/rent|cheque/.test(qq)) return `Your rent is ${aed0(Number(userProfile.rent_amount) || 0)} a year, split into ${userProfile.rent_cheques || 1} cheque(s)${userProfile.rent_next_due ? `, next one due ${userProfile.rent_next_due}` : ""}. I keep it aside before anything else.`;
+    if (/save/.test(qq)) return top ? `${top[0]} is eating the most (${aed0(top[1])}). Trim that and route it to a goal on the Goals screen.` : "Add a few transactions and I'll spot where to trim.";
+    return `This month you've spent ${aed0(spent)}. ${topLine}. Ask me about rent, affording something, or saving more.`;
+  };
+
   const ask = async (text: string, historyBase: ChatMessage[]) => {
     setLoading(true); setSlow(false);
     const t = setTimeout(() => setSlow(true), 6000);
-    const history = historyBase.filter(m => !m.failed).map(m => ({ role: m.sender === "user" ? "user" : "assistant", content: m.text }));
     try {
+      if (demoMode) {
+        await new Promise(r => setTimeout(r, 900));
+        const ai: ChatMessage = { id: uid(), sender: "ai", agent: roast ? "SAVAGE_HABIBI" : undefined, text: demoReply(text, roast) };
+        setMessages(prev => [...prev, ai]); persist(ai);
+        if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(40);
+        return;
+      }
+      const history = historyBase.filter(m => !m.failed).map(m => ({ role: m.sender === "user" ? "user" : "assistant", content: m.text }));
       let data: any = null, ok = false;
       for (let attempt = 0; attempt < 3 && !ok; attempt++) {
         try {
           const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ message: text, history, activeAgent: roast ? "SAVAGE_HABIBI" : forced, userProfile, transactions: transactions.slice(0, 300), bills, learned, goals: extras.goals() }) });
+            body: JSON.stringify({ message: text, history, activeAgent: roast ? "SAVAGE_HABIBI" : forced, userProfile, transactions: transactions.slice(0, 300), bills, learned }) });
           data = await res.json().catch(() => ({}));
           ok = res.ok && !!data.reply;
           if (!ok && ![502, 503, 504].includes(res.status)) break;
@@ -97,14 +129,13 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
   const lastAi = [...messages].reverse().find(m => m.sender === "ai");
 
   return (
-    <div className={`flex flex-col h-[calc(100vh-96px)] transition-colors duration-500 ${roast ? "bg-[#FFF0EB]" : ""}`}>
-      <div className="px-4 py-3 bg-white/80 backdrop-blur-xl border-b border-brand-line flex justify-between items-center sticky top-0 z-10">
+    <div className={`flex flex-col h-[calc(100vh-96px)] transition-colors duration-500 ${roast ? "bg-[rgba(4,118,208,0.08)]" : ""}`}>
+      <div className="px-4 py-3 bg-[var(--nav)] backdrop-blur-xl border-b border-brand-line flex justify-between items-center sticky top-0 z-10">
         <div className="flex items-center gap-2.5">
-          <div className="orb w-9 h-9 rounded-full flex items-center justify-center"><img src="/logo.png" alt="" className="w-5 h-5 rounded" /></div>
+          <Mascot size={38} />
           <div><p className="font-display font-extrabold text-sm leading-none">Habibi</p><p className="text-[10px] text-brand-muted mt-1">{roast ? "Roast mode" : "Your money buddy"}</p></div>
         </div>
-        <button onClick={() => setShowAgentsTour(true)} className="text-[10px] font-bold tracking-wider text-brand-muted border border-brand-line rounded-full px-2.5 py-1.5 bg-white" aria-label="Meet the 7 helpers">MEET THE 7</button>
-        <button onClick={() => setRoast(!roast)} aria-pressed={roast} className={`flex items-center gap-1.5 px-3 py-2 rounded-full border text-[11px] font-bold ${roast ? "bg-brand-coral text-white border-brand-coral" : "bg-white border-brand-line"}`}>
+        <button onClick={() => setRoast(!roast)} aria-pressed={roast} className={`flex items-center gap-1.5 px-3 py-2 rounded-full border text-[11px] font-bold ${roast ? "bg-brand-bright text-white border-brand-bright" : "bg-[var(--card)] border-brand-line"}`}>
           <Flame className="h-3.5 w-3.5" />Roast mode
         </button>
       </div>
@@ -113,7 +144,8 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
         <div className="flex overflow-x-auto px-3 py-2.5 gap-2 no-scrollbar">
           {(["AUTO", "COACH", "ANALYST", "SCOUT", "SHEIKH", "ACCOUNTANT"] as const).map(k => (
             <button key={k} onClick={() => setForced(k)} className={`chip flex items-center gap-1.5 px-3.5 py-2 text-[11px] font-semibold whitespace-nowrap ${forced === k ? "chip-active" : ""}`}>
-              {k === "AUTO" ? "✨ Auto" : `${AGENTS[k].icon} ${AGENTS[k].name}`}
+              {k === "AUTO" ? <Sparkles className="h-3.5 w-3.5" /> : (() => { const I = AGENT_ICON[k]; return <I className="h-3.5 w-3.5" />; })()}
+              {k === "AUTO" ? "Auto" : AGENTS[k].name}
             </button>
           ))}
         </div>
@@ -123,13 +155,13 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
         {messages.length === 0 && (
           <div className="pt-4 space-y-5 fade-up">
             <div className="text-center space-y-2">
-              <div className="orb float w-20 h-20 rounded-full mx-auto flex items-center justify-center"><img src="/logo.png" alt="Habibi" className="w-11 h-11 rounded-xl" /></div>
+              <div className="float mx-auto w-fit"><Mascot size={96} /></div>
               <p className="font-display text-2xl font-extrabold">Ask me anything</p>
               <p className="text-xs text-brand-muted px-6">Rent, spending, goals, can I afford it. {info.label === "Student" ? "Student-friendly answers, no lectures." : "Straight answers from your own numbers."}</p>
             </div>
             <div className="space-y-2">
               {SUGGESTIONS.map(s => (
-                <button key={s} onClick={() => send(s)} className="w-full card px-4 py-3 text-left text-[13px] font-semibold flex items-center justify-between hover:border-brand-ink">
+                <button key={s} onClick={() => send(s)} className="w-full card px-4 py-3 text-left text-[13px] font-semibold flex items-center justify-between hover:border-[#0A84FF]">
                   <span>{s}</span><ArrowUpRight className="h-4 w-4 text-brand-muted shrink-0" />
                 </button>
               ))}
@@ -139,9 +171,9 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
         )}
         {messages.map(m => (
           <div key={m.id} className={`flex items-end gap-2 fade-up ${m.sender === "user" ? "flex-row-reverse" : ""}`}>
-            {m.sender === "ai" && <div className="w-7 h-7 rounded-xl bg-brand-foam border border-brand-line flex items-center justify-center text-sm shrink-0">{m.agent ? AGENTS[m.agent]?.icon : "🌴"}</div>}
+            {m.sender === "ai" && <div className="shrink-0"><Mascot size={28} /></div>}
             <div className="max-w-[82%]">
-              <div className={`px-4 py-3 rounded-3xl text-sm leading-relaxed whitespace-pre-wrap ${m.sender === "user" ? "bg-gradient-to-br from-[#17A86A] to-[#0F8A57] text-white rounded-br-lg font-medium shadow-soft" : roast ? "bg-white border border-[#FFD3C6] rounded-bl-lg" : "card rounded-bl-lg"}`}>{m.text}</div>
+              <div className={`px-4 py-3 rounded-3xl text-sm leading-relaxed whitespace-pre-wrap ${m.sender === "user" ? "bg-brand-bright text-white rounded-br-lg font-medium" : roast ? "bg-[var(--card)] border border-[rgba(4,118,208,0.45)] rounded-bl-lg" : "card rounded-bl-lg"}`}>{m.text}</div>
               {m.sender === "ai" && m.agent && m.agent !== "ORCHESTRATOR" && !m.failed && <p className="text-[10px] text-brand-muted mt-1 ml-2">via {AGENTS[m.agent].name}</p>}
               {m.failed && <button onClick={retry} className="mt-1.5 ml-1 chip px-3 py-1.5 text-[11px] font-bold flex items-center gap-1"><RotateCcw className="h-3 w-3" />Try again</button>}
             </div>
@@ -149,7 +181,7 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
         ))}
         {loading && (
           <div className="flex items-end gap-2">
-            <div className="w-7 h-7 rounded-xl bg-brand-foam border border-brand-line flex items-center justify-center text-sm">🌴</div>
+            <div className="shrink-0"><Mascot size={28} /></div>
             <div>
               <div className="card px-4 py-3.5 rounded-3xl rounded-bl-lg flex gap-1.5"><span className="typing-dot w-1.5 h-1.5 rounded-full bg-brand-muted" /><span className="typing-dot w-1.5 h-1.5 rounded-full bg-brand-muted" /><span className="typing-dot w-1.5 h-1.5 rounded-full bg-brand-muted" /></div>
               {slow && <p className="text-[10px] text-brand-muted mt-1 ml-2">Waking the server up, this can take a few seconds</p>}
@@ -162,16 +194,17 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
         <div ref={endRef} />
       </div>
 
-      <div className="p-3 border-t border-brand-line bg-white/80 backdrop-blur-xl">
+      <div className="p-3 border-t border-brand-line bg-[var(--nav)] backdrop-blur-xl">
         <div className="flex items-center gap-2">
-          <input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === "Enter" && send(input)} placeholder={roast ? "Say something, if you dare" : "Message Habibi"} className="flex-1 input-soft rounded-full px-5 py-3.5 text-sm" aria-label="Message" />
-          <button onClick={() => send(input)} disabled={!input.trim() || loading} className={`w-12 h-12 rounded-full flex items-center justify-center ${roast ? "bg-brand-coral text-white" : "btn-primary"}`} aria-label="Send"><Send className="h-4 w-4" /></button>
+          <div className="flex-1 relative">
+            <Sparkles className="h-4 w-4 text-brand-bright absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === "Enter" && send(input)} placeholder={roast ? "Ask, if you dare" : "Ask anything..."} className="w-full input-soft rounded-full pl-11 pr-5 py-3.5 text-sm" aria-label="Message" />
+          </div>
+          <button onClick={() => send(input)} disabled={!input.trim() || loading} className={`w-12 h-12 rounded-full flex items-center justify-center btn-primary`} aria-label="Send"><Send className="h-4 w-4" /></button>
         </div>
         <p className="text-[10px] text-brand-muted text-center mt-2">AI can make mistakes. Educational guidance, not financial advice.</p>
       </div>
-      {showAgentsTour && <AgentsTour onClose={closeAgentsTour} onAsk={(t) => setInput(t)} />}
-</div>
+    </div>
   );
 }
-
 

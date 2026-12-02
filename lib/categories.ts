@@ -2,8 +2,6 @@
 // 1) categories the user corrected before (learned), 2) merchant and keyword rules built for the UAE,
 // 3) the category the parser suggested, 4) Other.
 
-import { refMatch } from "./uaeMerchants";
-
 export interface CategoryDef { name: string; group: string; emoji: string; color: string }
 
 export const CATEGORY_DEFS: CategoryDef[] = [
@@ -49,11 +47,11 @@ export const CATEGORY_DEFS: CategoryDef[] = [
   { name: "Apps & Cloud", group: "Subscriptions", emoji: "📺", color: "#7B61FF" },
   { name: "Gym Membership", group: "Subscriptions", emoji: "🏋️", color: "#7B61FF" },
   { name: "Software", group: "Subscriptions", emoji: "📺", color: "#7B61FF" },
-  { name: "Doctor & Clinic", group: "Health", emoji: "💊", color: "#EF6F6C" },
-  { name: "Pharmacy", group: "Health", emoji: "💊", color: "#EF6F6C" },
-  { name: "Dental", group: "Health", emoji: "🦷", color: "#EF6F6C" },
-  { name: "Insurance Claims", group: "Health", emoji: "💊", color: "#EF6F6C" },
-  { name: "Fitness & Sports", group: "Health", emoji: "💊", color: "#EF6F6C" },
+  { name: "Doctor & Clinic", group: "Health", emoji: "💊", color: "#32ADE6" },
+  { name: "Pharmacy", group: "Health", emoji: "💊", color: "#32ADE6" },
+  { name: "Dental", group: "Health", emoji: "🦷", color: "#32ADE6" },
+  { name: "Insurance Claims", group: "Health", emoji: "💊", color: "#32ADE6" },
+  { name: "Fitness & Sports", group: "Health", emoji: "💊", color: "#32ADE6" },
   { name: "Kids & School Fees", group: "Family", emoji: "🏫", color: "#F4A261" },
   { name: "Nanny & Maid", group: "Family", emoji: "🧹", color: "#F4A261" },
   { name: "Remittance", group: "Family", emoji: "💸", color: "#F4A261" },
@@ -76,19 +74,6 @@ export const CATEGORY_DEFS: CategoryDef[] = [
   { name: "ATM Withdrawals", group: "Money", emoji: "🏧", color: "#6D6875" },
   { name: "Transfers", group: "Money", emoji: "🏦", color: "#6D6875" },
   { name: "BNPL", group: "Money", emoji: "🧾", color: "#6D6875" },
-  { name: "Deposits & Agency Fees", group: "Housing", emoji: "🏠", color: "#2F7D5B" },
-  { name: "Fines & Penalties", group: "Bills & Telecom", emoji: "🚨", color: "#3E8ED0" },
-  { name: "Car Rental & Sharing", group: "Transport", emoji: "🚗", color: "#F2C14E" },
-  { name: "Driving School & Licence", group: "Transport", emoji: "🪪", color: "#F2C14E" },
-  { name: "Jewellery, Watches & Gold", group: "Shopping", emoji: "💍", color: "#E56B9B" },
-  { name: "Perfume & Oud", group: "Shopping", emoji: "🧴", color: "#E56B9B" },
-  { name: "Gaming", group: "Lifestyle", emoji: "🎮", color: "#9B5DE5" },
-  { name: "Memberships & News", group: "Subscriptions", emoji: "📰", color: "#7B61FF" },
-  { name: "Optical & Vision", group: "Health", emoji: "👓", color: "#EF6F6C" },
-  { name: "Therapy & Wellness", group: "Health", emoji: "🧘", color: "#EF6F6C" },
-  { name: "Pets", group: "Lifestyle", emoji: "🐾", color: "#9B5DE5" },
-  { name: "Nightlife & Bars", group: "Lifestyle", emoji: "🍸", color: "#9B5DE5" },
-  { name: "Religious Travel & Events", group: "Lifestyle", emoji: "🕌", color: "#9B5DE5" },
   { name: "Uncategorized", group: "Other", emoji: "📦", color: "#A0A8A3" },
 ];
 
@@ -109,8 +94,6 @@ const ALIAS: Record<string, string> = {
 // [pattern, category]. First match wins, so specific rules come before broad ones.
 // Patterns run on a cleaned merchant string (POS prefixes, store numbers and city names removed) and on the raw text.
 const RULES: [RegExp, string][] = [
-  [/\bnol\b|nol card|nol top/, "Metro, Bus & Nol"],
-  [/(dubai )?parks and resorts|dubai parks|motiongate|legoland|img worlds|ferrari world|yas waterworld|ice rink|ice skating|ski dubai|aquaventure|wild wadi|dubai aquarium|bowling|arcade|sky views/, "Entertainment & Cinema"],
   [/\bsalary\b|payroll|\bwps\b|wages/, "Salary"],
   [/freelance|invoice payment|consulting fee|side income|gig payment/, "Freelance & Side Income"],
   [/\bbonus\b|incentive|commission received/, "Bonus"],
@@ -167,7 +150,7 @@ const RULES: [RegExp, string][] = [
   [/tuition|university|college|academy|institute|course|class|udemy|coursera|skillshare|masterclass|edx|khan|byju|vedantu|unacademy|training|workshop|tutor|learning|campus|student|edtech|e-learning|language (school|class)|arabic class|zayed university|\baud\b|\baus\b|middlesex|heriot|manipal|bits pilani|amity|curtin|murdoch|rochester|nyu abu|sorbonne|ajman university|skyline university|canadian university|ut dubai/, "Tuition & Courses"],
   [/vox cinemas|reel cinemas|novo cinemas|roxy|cinema|cinepolis|dubai parks|motiongate|legoland|img worlds|ferrari world|warner bros|yas waterworld|ski dubai|dubai aquarium|burj khalifa|at the top|dubai frame|museum of the future|global village|expo\b|ticketmaster|platinumlist|virgin tickets|bookmyshow|ticket|concert|festival|theatre|theater|comedy|theme park|water ?park|aquaventure|wild wadi|laguna|bowling|billiard|arcade|fun ?city|timezone|kidzania|esports|escape room|karaoke|desert safari|safari|cruise|yacht|dhow|boat tour|zipline|skydive|go ?kart|dubai opera|opera|entertainer/, "Entertainment & Cinema"],
   [/nightclub|night club|lounge|\bbar\b|\bpub\b|brewery|beach club|sky ?views|shisha|hookah|events? tickets|party tickets|ladies night|brunch event|iftar|suhoor|ramadan tent|gala|wedding|banquet|birthday|celebration|event ticket|dinner event/, "Dining Out Events"],
-  [/emirates(?! nbd| islamic| bank| id| gas| nbd)\b|flydubai|etihad airways|etihad\b|air arabia|airline|airways|air india|indigo|spicejet|\bpia\b|saudia|qatar airways|turkish airlines|british airways|lufthansa|ryanair|easyjet|wizz|jet2|skyscanner|kayak|expedia|trip\.com|travel|tours?\b|holidays|visa cent|vfs|bls international|cleartrip|makemytrip|yatra|musafir|almosafer|flyin|wego|rehlat|tripadvisor|duty ?free|airport|dubai airport|flight|luggage|samsonite|travelex|forex|currency exchange/, "Travel & Flights"],
+  [/emirates\b|flydubai|etihad airways|etihad\b|air arabia|airline|airways|air india|indigo|spicejet|\bpia\b|saudia|qatar airways|turkish airlines|british airways|lufthansa|ryanair|easyjet|wizz|jet2|skyscanner|kayak|expedia|trip\.com|travel|tours?\b|holidays|visa cent|vfs|bls international|cleartrip|makemytrip|yatra|musafir|almosafer|flyin|wego|rehlat|tripadvisor|duty ?free|airport|dubai airport|flight|luggage|samsonite|travelex|forex|currency exchange/, "Travel & Flights"],
   [/booking\.com|airbnb|agoda|hotel|resort|hostel|motel|marriott|hilton|hyatt|ihg|accor|rotana|jumeirah|atlantis|address hotel|four seasons|ritz|shangri|sofitel|novotel|ibis|radisson|millennium|holiday inn|stay\b|inn\b|suites|lodge|villa booking|vacation rental/, "Hotels"],
   [/sephora|faces\b|nice one|bath ?& ?body|body shop|kiko|mac cosmetics|huda|charlotte tilbury|salon|spa\b|barber|beauty|nails?\b|hair|cosmetic|makeup|make-up|skin|aesthetic|waxing|massage|facial|threading|grooming|haircut|gents salon|ladies salon|toni ?& ?guy|tony ?& ?guy|perfumery|lashes|brow|blow dry|mani|pedi|bridal makeup|laser/, "Salon & Beauty"],
   [/hobby|hobbies|craft|art class|art studio|pottery|painting|music class|guitar|piano|photography|dance|dance class|chess|lego|hobby lobby|michaels|craft store|model kit|rc hobby|fishing|camping|hiking|outdoor store|sports gear|pet|pets|petshop|pet shop|petzone|pet zone|vet\b|veterinary|dubai pet|aquarium shop|game store|board game|book club|gaming|steam|playstation|nintendo|games?\b/, "Hobbies"],
@@ -199,18 +182,6 @@ export function merchantKey(raw: string): string {
 export type Learned = Record<string, string>;
 
 // Keep the rules testable and shared between the browser and the server.
-// Checked before the UAE reference list: payment-app and channel names that would otherwise match a shop word.
-const PRIORITY: [RegExp, string][] = [
-  [/apple\.com\/bill|apple com bill|itunes|icloud|google play|google \*/, "Apps & Cloud"],
-  [/\batm\b|cash withdrawal|cash advance/, "ATM Withdrawals"],
-  [/instashop/, "Groceries"],
-  [/vox cinemas|reel cinemas|novo cinemas|cinepolis|\bcinemas?\b|ice rink|ice skating|dubai parks|motiongate|legoland|ski dubai/, "Entertainment & Cinema"],
-  [/^(emirates nbd|enbd|adcb|mashreq|mashreq bank|fab|first abu dhabi bank|rakbank|cbd|dubai islamic bank|dib)$/, "Uncategorized"],
-  [/amazon prime|prime video/, "Streaming"],
-  [/booking\.com|booking com|agoda|airbnb/, "Hotels"],
-  [/carrefour|lulu hyper|spinneys|waitrose|choithrams/, "Groceries"],
-];
-
 export function normalizeCategory(merchant: string, suggested?: string, learned?: Learned): string {
   const key = merchantKey(merchant);
   if (learned && key && learned[key] && CATEGORIES.includes(learned[key])) return learned[key];
@@ -218,9 +189,6 @@ export function normalizeCategory(merchant: string, suggested?: string, learned?
   const sug = String(suggested || "").trim().toLowerCase();
   const incomeHit = ["Salary","Freelance & Side Income","Bonus","Refunds & Cashback","Family Support Received","Other Income"].find(k => k.toLowerCase() === sug);
   if (incomeHit) return incomeHit;
-  for (const [re, cat] of PRIORITY) if (re.test(cleaned)) return cat;
-  const refHit = refMatch(String(merchant || "")) || refMatch(cleaned);
-  if (refHit && CATEGORIES.includes(refHit)) return refHit;
   for (const [re, cat] of RULES) if (re.test(cleaned)) return cat;
   const c = String(suggested || "").trim();
   const exact = CATEGORIES.find(k => k.toLowerCase() === c.toLowerCase());
@@ -249,5 +217,4 @@ export function categoryListText(): string {
   for (const c of CATEGORY_DEFS) (groups[c.group] = groups[c.group] || []).push(`${c.emoji} ${c.name}`);
   return Object.entries(groups).map(([g, items]) => `${g}: ${items.join(", ")}`).join("\n");
 }
-
 

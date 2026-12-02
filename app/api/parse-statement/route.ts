@@ -96,7 +96,6 @@ export async function POST(req: NextRequest) {
       Extract and return a raw JSON array containing transactions with these exact keys:
       "merchant" (string), "amount" (signed number in AED: money LEAVING the account - purchases, debits, fees - is NEGATIVE; money COMING IN - salary credits, deposits, refunds - is POSITIVE), "category" (best guess from exactly this list: ${CATEGORIES.join(", ")}. NEVER use the merchant name as the category. Store names, POS terminals, malls and designer boutiques are Shopping categories; Talabat/Deliveroo are Food Delivery; Netflix is Streaming; Noon/Amazon are Online Shopping; salary credits are Salary), and "date" (YYYY-MM-DD).
       Do not output markdown code blocks, do not output any surrounding text or reasoning. Return ONLY the valid JSON array. Keep "merchant" short (under 40 characters).
-      Some lines carry column tags after an amount, like [Debit], [Credit], [Withdrawal], [Deposit] or [Balance]. A [Debit] or [Withdrawal] amount is money leaving (negative). A [Credit] or [Deposit] amount is money coming in (positive). A [Balance] amount is the running balance and is never a transaction amount.
     `;
 
     const chunks = chunkContent(fileContent, 3500);
@@ -137,5 +136,4 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
-
 

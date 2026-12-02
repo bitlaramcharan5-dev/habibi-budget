@@ -1,8 +1,11 @@
 "use client";
+import React from "react";
 
 import { useState, useEffect } from "react";
 import { AGENTS } from "@/lib/agents";
-import { LogOut, PlayCircle, Mail, Wallet, Home, Users, MapPin, Pencil, Bell, BellRing, ChevronDown } from "lucide-react";
+import { LogOut, PlayCircle, Mail, Wallet, Home, Users, MapPin, Pencil, Bell, BellRing, Briefcase, GraduationCap, Rocket} from "lucide-react";
+
+const PERSONA_ICON: Record<string, React.ComponentType<any>> = { Salaried: Briefcase, Student: GraduationCap, Homemaker: Home, "Self-employed": Rocket };
 import { personaInfo, aed, rentFacts } from "@/lib/finance";
 import { extras, NotifPrefs } from "@/lib/extras";
 import { notificationSupport, askPermission, testNotification } from "@/lib/reminders";
@@ -10,7 +13,6 @@ import { Sheet } from "@/components/ui";
 
 export const AGENT_GUIDE: { key: keyof typeof AGENTS; who: string; helps: string; ask: string }[] = [
   { key: "ORCHESTRATOR", who: "Your main buddy.", helps: "Answers quick money questions and quietly brings in the right specialist.", ask: "Where did my money go?" },
-  { key: "SAVAGE_HABIBI", who: "The roaster. Switch on Roast mode in Chat.", helps: "Teases your spending habits with a smile, using your real numbers. Fun, never mean.", ask: "Roast my spending" },
   { key: "COACH", who: "Savings coach.", helps: "One small task at a time, based on your numbers.", ask: "Help me save more" },
   { key: "ANALYST", who: "Spending analyst.", helps: "Explains your categories and top merchants.", ask: "What was my biggest category?" },
   { key: "SCOUT", who: "Everyday savings.", helps: "General ways to spend less on a category.", ask: "How can I spend less on delivery?" },
@@ -27,7 +29,8 @@ export const TOUR_STEPS: { title: string; body: string }[] = [
   { title: "Profile: reminders", body: "Choose which reminders you want: rent cheques, bills, subscriptions, goals and nudges." }
 ];
 
-function Row({ icon: Icon, label, value }: { icon: any; label: string; value: string }) {
+function Row({ icon: Icon, label, value }: {
+  icon: any; label: string; value: string }) {
   return (
     <div className="flex items-center justify-between py-3 border-b border-brand-line/70 last:border-0 gap-3">
       <div className="flex items-center gap-2 text-brand-muted text-xs shrink-0"><Icon className="h-4 w-4" /><span>{label}</span></div>
@@ -40,16 +43,15 @@ function Toggle({ on, onChange, label, sub }: { on: boolean; onChange: (v: boole
   return (
     <button onClick={() => onChange(!on)} role="switch" aria-checked={on} className="w-full flex items-center justify-between py-3 text-left gap-3">
       <span><span className="block text-[13px] font-bold">{label}</span><span className="block text-[11px] text-brand-muted">{sub}</span></span>
-      <span className={`w-11 h-6 rounded-full relative transition-colors shrink-0 ${on ? "bg-brand-mid" : "bg-[#E8D9BF]"}`}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${on ? "left-[22px]" : "left-0.5"}`} /></span>
+      <span className={`w-11 h-6 rounded-full relative transition-colors shrink-0 ${on ? "bg-brand-mid" : "bg-[var(--track)]"}`}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${on ? "left-[22px]" : "left-0.5"}`} /></span>
     </button>
   );
 }
 
-export default function ProfileView({ profile, email, demoMode, onSignOut, onOpenTour, onUpdate }: {
-  profile: any; email: string | null; demoMode: boolean; onSignOut: () => void; onOpenTour: () => void; onUpdate: (patch: any) => void;
+export default function ProfileView({ profile, email, demoMode, onSignOut, onOpenTour, onUpdate, dark = true, onToggleTheme = () => {} }: {
+  profile: any; email: string | null; demoMode: boolean; onSignOut: () => void; onOpenTour: () => void; onUpdate: (patch: any) => void; dark?: boolean; onToggleTheme?: () => void;
 }) {
   const [edit, setEdit] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<NotifPrefs>(extras.prefs());
   const [perm, setPerm] = useState<string>("default");
   const [f, setF] = useState<any>({});
@@ -69,14 +71,14 @@ export default function ProfileView({ profile, email, demoMode, onSignOut, onOpe
 
   return (
     <div className="p-4 space-y-5 max-w-md mx-auto tab-enter">
-      <div className="pt-1"><p className="eyebrow">You</p><h1 className="font-display text-[28px] font-extrabold tracking-tight mt-1">Profile</h1></div>
+      <div className="pt-1"><p className="eyebrow">You</p><h1 className="font-display text-[28px] font-bold tracking-tight mt-1">Profile</h1></div>
 
       <div className="hero-card p-5 flex items-center gap-4 fade-up">
-        <div className="h-14 w-14 rounded-full bg-brand-sun text-[#5A3A00] flex items-center justify-center font-display text-2xl font-extrabold">{name.trim().charAt(0).toUpperCase()}</div>
+        <div className="h-14 w-14 rounded-full bg-brand-bright text-white flex items-center justify-center font-display text-2xl font-extrabold">{name.trim().charAt(0).toUpperCase()}</div>
         <div className="min-w-0">
-          <p className="font-display text-lg font-extrabold truncate">{name}</p>
+          <p className="font-display text-lg font-bold truncate">{name}</p>
           <p className="text-xs text-white/70 truncate">{demoMode ? "Demo mode, data stays on this device" : email || "Signed in"}</p>
-          <span className="inline-block mt-1.5 text-[10px] font-bold tracking-wider px-2.5 py-1 rounded-full bg-white/15">{info.emoji} {info.plan.toUpperCase()}</span>
+          <span className="inline-flex items-center gap-1.5 mt-1.5 text-[10px] font-bold tracking-wider px-2.5 py-1 rounded-full bg-white/15">{(() => { const I = PERSONA_ICON[info.label] || Briefcase; return <I className="h-3 w-3" strokeWidth={2} />; })()}{info.plan.toUpperCase()}</span>
         </div>
       </div>
 
@@ -95,6 +97,7 @@ export default function ProfileView({ profile, email, demoMode, onSignOut, onOpe
         <div className="flex items-center gap-2 mb-1"><Bell className="h-4 w-4 text-brand-mid" /><p className="text-sm font-bold">Reminders</p></div>
         <p className="text-[11px] text-brand-muted mb-1">Pick what you want to hear about.</p>
         <div className="divide-y divide-brand-line">
+          <Toggle on={!dark} onChange={() => onToggleTheme()} label="Light mode" sub="Switch between light and dark anytime" />
           <Toggle on={prefs.rent} onChange={v => setPref("rent", v)} label="Rent cheques" sub="7, 3 and 1 days before, and on the day" />
           <Toggle on={prefs.bills} onChange={v => setPref("bills", v)} label="Bills" sub="3 days before a bill is due" />
           <Toggle on={prefs.subscriptions} onChange={v => setPref("subscriptions", v)} label="Subscriptions" sub="Before a subscription renews" />
@@ -112,40 +115,7 @@ export default function ProfileView({ profile, email, demoMode, onSignOut, onOpe
 
       <button onClick={onOpenTour} className="btn-ghost w-full rounded-2xl py-3.5 flex items-center justify-center gap-2 font-bold text-sm"><PlayCircle className="h-5 w-5" />Take the 1 minute tour</button>
 
-      {/* Agents guide */}
-      <div className="fade-up fade-up-4">
-        <p className="eyebrow mb-1">Meet your 7 helpers</p>
-        <p className="text-xs text-brand-muted mb-3">Tap a helper to see who it is and how it helps. You talk to all of them in Majlis.</p>
-        <div className="space-y-2.5">
-          {AGENT_GUIDE.map(a => {
-            const ag = AGENTS[a.key];
-            const isOpen = open === a.key;
-            return (
-              <div key={a.key} className="card overflow-hidden">
-                <button onClick={() => setOpen(isOpen ? null : a.key)} className="w-full flex items-center justify-between px-4 py-3.5 text-left">
-                  <div className="flex items-center space-x-3">
-                    <span className="text-2xl">{ag.icon}</span>
-                    <div>
-                      <p className="font-display font-bold text-sm text-brand-ink">{ag.name}</p>
-                      <p className="text-[11px] text-brand-muted">{ag.role}</p>
-                    </div>
-                  </div>
-                  <ChevronDown className={`h-4 w-4 text-brand-muted transition ${isOpen ? "rotate-180" : ""}`} />
-                </button>
-                {isOpen && (
-                  <div className="px-4 pb-4 space-y-2 text-[13px] text-brand-ink/80 leading-snug">
-                    <p><span className="font-semibold text-brand-ink">Who: </span>{a.who}</p>
-                    <p><span className="font-semibold text-brand-ink">How it helps: </span>{a.helps}</p>
-                    <p><span className="font-semibold text-brand-ink">Try asking: </span>&ldquo;{a.ask}&rdquo;</p>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      <button onClick={onSignOut} className="w-full rounded-2xl py-3.5 border border-[#FFD3C6] text-[#C2452B] bg-white flex items-center justify-center gap-2 font-bold text-sm hover:bg-[#FFF0EB]">
+      <button onClick={onSignOut} className="w-full rounded-2xl py-3.5 border border-transparent text-[#0476D0] bg-[rgba(4,118,208,0.10)] flex items-center justify-center gap-2 font-bold text-sm hover:bg-[rgba(4,118,208,0.18)]">
         <LogOut className="h-4 w-4" /><span>{demoMode ? "Exit demo and clear data" : "Sign out"}</span>
       </button>
       <p className="text-center text-[10px] text-brand-muted pb-4">Habibi Budget · AI guidance, not financial advice</p>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { demoStore } from "@/lib/storage";
 import { extras, Goal, InboxItem } from "@/lib/extras";
@@ -16,7 +16,31 @@ import WealthWallView from "@/components/WealthWallView";
 import ProfileView from "@/components/ProfileView";
 import TourModal from "@/components/TourModal";
 import { Sheet } from "@/components/ui";
-import { Home, MessageCircle, Receipt, Target, UserRound, Bell } from "lucide-react";
+import { Home, MessageCircle, Target, UserRound, Bell, Sun, Moon, BarChart3} from "lucide-react";
+
+
+const DEMO_TXS = [
+  { id: "t1", merchant: "Salary — ACME LLC", amount: 12000, category: "Salary", date: "2026-12-01" },
+  { id: "t2", merchant: "Carrefour Marina Mall", amount: -186.40, category: "Groceries", date: "2026-12-02" },
+  { id: "t3", merchant: "Talabat", amount: -64.00, category: "Food Delivery", date: "2026-12-01" },
+  { id: "t4", merchant: "Careem", amount: -38.50, category: "Ride Apps", date: "2026-12-01" },
+  { id: "t5", merchant: "DEWA", amount: -412.00, category: "DEWA (Electricity & Water)", date: "2026-11-28" },
+  { id: "t6", merchant: "Noon.com", amount: -229.00, category: "Online Shopping", date: "2026-11-27" },
+  { id: "t7", merchant: "Starbucks", amount: -24.00, category: "Cafes & Coffee", date: "2026-11-26" },
+  { id: "t8", merchant: "Etisalat", amount: -299.00, category: "Mobile", date: "2026-11-25" },
+  { id: "t9", merchant: "Netflix", amount: -56.00, category: "Streaming", date: "2026-11-24" },
+  { id: "t10", merchant: "Adnoc Station", amount: -150.00, category: "Fuel", date: "2026-11-22" },
+  { id: "t11", merchant: "Mum — remittance", amount: -1500.00, category: "Remittance", date: "2026-11-20" }
+];
+const DEMO_GOALS = [
+  { name: "Emergency fund", target: 20000, saved: 6500, emoji: "🛟" },
+  { name: "India trip", target: 4000, saved: 1400, emoji: "✈️" }
+];
+const DEMO_BILLS = [
+  { name: "DEWA", amount: 412, day: 5 },
+  { name: "Etisalat", amount: 299, day: 12 },
+  { name: "Netflix", amount: 56, day: 18 }
+];
 
 type ActiveTab = "home" | "chat" | "ledger" | "goals" | "profile";
 const LEGACY_COLS = ["id", "full_name", "salary_aed", "tier", "rent_amount", "rent_cheques", "remittance_target", "lifestyle_area", "habibi_score", "payday_day", "loan_emi"];
@@ -38,7 +62,37 @@ export default function Home_() {
   const [profile, setProfile] = useState<any>(null);
   const [transactions, setTransactions] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<ActiveTab>("home");
+  const [dark, setDark] = useState(true);
+  useEffect(() => {
+    const saved = typeof window !== "undefined" ? localStorage.getItem("habibi_theme") : null;
+    const isDark = saved ? saved === "dark" : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    setDark(isDark);
+    document.documentElement.classList.toggle("dark", isDark);
+  }, []);
+  const toggleTheme = () => {
+    setDark(d => {
+      const next = !d;
+      document.documentElement.classList.toggle("dark", next);
+      try { localStorage.setItem("habibi_theme", next ? "dark" : "light"); } catch {}
+      return next;
+    });
+  };
   const [bills, setBills] = useState<Bill[]>([]);
+
+  // Demo mode: persist the demo flag and seed sample content once when stores are empty,
+  // so a fresh demo visitor sees a lived-in app (goals, bills, transactions) instead of blank screens.
+  useEffect(() => {
+    if (!demoMode) return;
+    try {
+      demoStore.enableDemo();
+      if (localStorage.getItem("habibi_demo_seeded") === "1") return;
+      localStorage.setItem("habibi_demo_seeded", "1");
+    } catch {}
+    if (demoStore.loadTransactions().length === 0) { demoStore.saveTransactions(DEMO_TXS); setTransactions(DEMO_TXS); }
+    if (extras.goals().length === 0) { extras.saveGoals(DEMO_GOALS); setGoals(DEMO_GOALS); }
+    if (extras.bills().length === 0) { extras.saveBills(DEMO_BILLS); setBills(DEMO_BILLS); }
+  }, [demoMode]);
+
   const [goals, setGoals] = useState<Goal[]>([]);
   const [learned, setLearned] = useState<Learned>({});
   const [inbox, setInbox] = useState<InboxItem[]>([]);
@@ -48,11 +102,8 @@ export default function Home_() {
   const loadExtras = () => { setBills(extras.bills()); setGoals(extras.goals()); setLearned(loadLearned()); setInbox(extras.inbox()); };
   const withExtra = (p: any) => { try { return { ...p, ...JSON.parse(localStorage.getItem(EXTRA_KEY) || "{}") }; } catch { return p; } };
 
-  // Show the splash only on the first load. Android Chrome fires an auth event every time the tab comes back from the file picker; a splash then would unmount the Ledger and lose the picked file.
-  const everLoaded = useRef(false);
-  const lastUid = useRef<string | null>(null);
   const fetchData = useCallback(async () => {
-    if (!everLoaded.current) { setLoading(true); everLoaded.current = true; }
+    setLoading(true);
     loadExtras();
     const loadDemo = () => { setDemoMode(true); setProfile(demoStore.loadProfile()); setTransactions(demoStore.loadTransactions()); };
     if (!isSupabaseConfigured) {
@@ -60,8 +111,8 @@ export default function Home_() {
       setLoading(false); return;
     }
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { lastUid.current = null; if (demoStore.isDemo()) loadDemo(); else setNeedsAuth(true); setLoading(false); return; }
-    lastUid.current = user.id; setNeedsAuth(false); setUserId(user.id); setEmail(user.email || null);
+    if (!user) { if (demoStore.isDemo()) loadDemo(); else setNeedsAuth(true); setLoading(false); return; }
+    setNeedsAuth(false); setUserId(user.id); setEmail(user.email || null);
     const { data: prof } = await supabase.from("profiles").select("*").eq("id", user.id).single();
     if (prof) {
       setProfile(withExtra(prof));
@@ -79,11 +130,7 @@ export default function Home_() {
   useEffect(() => {
     fetchData();
     if (isSupabaseConfigured) {
-      const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-        if (event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") return;
-        if (event === "SIGNED_IN" && session?.user?.id && session.user.id === lastUid.current) return;
-        fetchData();
-      });
+      const { data: { subscription } } = supabase.auth.onAuthStateChange(() => fetchData());
       return () => subscription.unsubscribe();
     }
   }, [fetchData]);
@@ -185,31 +232,55 @@ export default function Home_() {
       </div>
     );
   }
-  if (needsAuth && !demoMode) return <AuthView onDemo={() => { setNeedsAuth(false); setDemoMode(true); }} />;
+  if (needsAuth && !demoMode) return <AuthView onDemo={() => { demoStore.enableDemo(); const p = demoStore.loadProfile(); if (p) { setProfile(p); setTransactions(demoStore.loadTransactions()); } setNeedsAuth(false); setDemoMode(true); }} />;
   if (!profile) return <OnboardingChat onComplete={handleProfileComplete} />;
 
   const tabs: { id: ActiveTab; label: string; Icon: any }[] = [
-    { id: "home", label: "Home", Icon: Home }, { id: "chat", label: "Chat", Icon: MessageCircle }, { id: "ledger", label: "Ledger", Icon: Receipt },
+    { id: "home", label: "Home", Icon: Home }, { id: "chat", label: "Chat", Icon: MessageCircle }, { id: "ledger", label: "Analytics", Icon: BarChart3 },
     { id: "goals", label: "Goals", Icon: Target }, { id: "profile", label: "Profile", Icon: UserRound }
   ];
 
   return (
-    <div className="flex flex-col min-h-screen text-brand-ink max-w-md mx-auto">
-      {demoMode && <div className="bg-brand-peach text-[#7A4B1E] text-[10px] font-bold tracking-[0.12em] uppercase text-center py-1.5 px-3">Demo mode · saved on this device only</div>}
-      <div className="flex-1 overflow-y-auto pb-28" key={activeTab}>
-        {activeTab === "home" && <DashboardView profile={profile} transactions={transactions} bills={bills} goals={goals} unread={unread} onBell={openInbox} onGoLedger={() => setActiveTab("ledger")} onGoGoals={() => setActiveTab("goals")} onOpenTour={() => setShowTour(true)} showTourCard={tourCard} onDismissTour={closeTour} />}
-        {activeTab === "chat" && <ChatHubView userProfile={profile} transactions={transactions} bills={bills} learned={learned} userId={userId} demoMode={demoMode} />}
-        {activeTab === "ledger" && <LedgerView onImportComplete={handleImportComplete} transactions={transactions} onAdd={handleAdd} onDelete={handleDelete} onEdit={handleEdit} onRecategorize={handleRecategorize} lastImport={lastImport} />}
-        {activeTab === "goals" && <WealthWallView goals={goals} bills={bills} onGoals={g => { setGoals(g); extras.saveGoals(g); }} onBills={b => { setBills(b); extras.saveBills(b); }} />}
-        {activeTab === "profile" && <ProfileView profile={profile} email={email} demoMode={demoMode} onSignOut={handleSignOut} onOpenTour={() => setShowTour(true)} onUpdate={handleProfileUpdate} />}
-      </div>
-
-      <nav className="fixed left-0 right-0 max-w-md mx-auto z-50 px-4" style={{ bottom: "calc(12px + var(--safe-bottom))" }} aria-label="Main">
-        <div className="nav-pill rounded-[28px] px-2 py-2 flex justify-between">
+    <div className="min-h-screen text-brand-ink lg:pl-[248px]">
+      {/* Desktop sidebar (PC layout) */}
+      <aside className="hidden lg:flex flex-col fixed left-0 top-0 bottom-0 w-[248px] bg-[var(--card)] border-r border-brand-line p-5 z-40">
+        <div className="flex items-center gap-2.5 px-2 pb-6">
+          <div className="orb w-9 h-9 rounded-full shrink-0" />
+          <div><p className="font-display font-extrabold text-base leading-none">Habibi</p><p className="text-[10px] text-brand-muted mt-1">UAE money buddy</p></div>
+        </div>
+        <nav className="flex flex-col gap-1" aria-label="Main">
           {tabs.map(({ id, label, Icon }) => {
             const on = activeTab === id;
             return (
-              <button key={id} onClick={() => setActiveTab(id)} aria-current={on ? "page" : undefined} className={`flex-1 flex flex-col items-center gap-0.5 py-2 rounded-2xl ${on ? "bg-brand-ink text-white" : "text-[#8A9A8F]"}`}>
+              <button key={id} onClick={() => setActiveTab(id)} aria-current={on ? "page" : undefined} className={`flex items-center gap-3 px-3.5 py-3 rounded-2xl text-sm font-bold ${on ? "bg-brand-bright text-white" : "text-brand-muted hover:bg-brand-foam"}`}>
+                <Icon className="h-5 w-5" />{label}
+              </button>
+            );
+          })}
+        </nav>
+        <button onClick={toggleTheme} aria-pressed={dark} className="mt-auto mb-3 flex items-center gap-3 px-3.5 py-3 rounded-2xl text-sm font-bold text-brand-muted hover:bg-brand-foam">
+          {dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}{dark ? "Light mode" : "Dark mode"}
+        </button>
+        <p className="text-[10px] text-brand-muted px-2">English · UAE · AED</p>
+      </aside>
+
+      <div className="flex flex-col min-h-screen max-w-md mx-auto lg:max-w-3xl lg:w-full lg:px-6">
+      {demoMode && <div className="bg-[rgba(255,159,10,0.16)] text-[#FF9F0A] text-[10px] font-bold tracking-[0.12em] uppercase text-center py-1.5 px-3">Demo mode · saved on this device only</div>}
+      <div className="flex-1 overflow-y-auto pb-28 lg:pb-10" key={activeTab}>
+        {activeTab === "home" && <DashboardView profile={profile} transactions={transactions} bills={bills} goals={goals} unread={unread} onBell={openInbox} onGoLedger={() => setActiveTab("ledger")} onGoGoals={() => setActiveTab("goals")} onGoChat={() => setActiveTab("chat")} onOpenTour={() => setShowTour(true)} showTourCard={tourCard} onDismissTour={closeTour} dark={dark} onToggleTheme={toggleTheme} />}
+        {activeTab === "chat" && <ChatHubView userProfile={profile} transactions={transactions} bills={bills} learned={learned} userId={userId} demoMode={demoMode} />}
+        {activeTab === "ledger" && <LedgerView onImportComplete={handleImportComplete} transactions={transactions} onAdd={handleAdd} onDelete={handleDelete} onEdit={handleEdit} onRecategorize={handleRecategorize} lastImport={lastImport} onGoChat={() => setActiveTab("chat")} />}
+        {activeTab === "goals" && <WealthWallView goals={goals} bills={bills} onGoals={g => { setGoals(g); extras.saveGoals(g); }} onBills={b => { setBills(b); extras.saveBills(b); }} />}
+        {activeTab === "profile" && <ProfileView profile={profile} email={email} demoMode={demoMode} onSignOut={handleSignOut} onOpenTour={() => setShowTour(true)} onUpdate={handleProfileUpdate} dark={dark} onToggleTheme={toggleTheme} />}
+      </div>
+      </div>
+
+      <nav className="fixed bottom-0 left-0 right-0 max-w-md mx-auto z-50 lg:hidden" aria-label="Main">
+        <div className="nav-pill border-x-0 border-b-0 px-2 pt-2 flex justify-between" style={{ paddingBottom: "calc(10px + var(--safe-bottom))" }}>
+          {tabs.map(({ id, label, Icon }) => {
+            const on = activeTab === id;
+            return (
+              <button key={id} onClick={() => setActiveTab(id)} aria-current={on ? "page" : undefined} className={`flex-1 flex flex-col items-center gap-1 py-1.5 ${on ? "text-brand-bright" : "text-brand-muted"}`}>
                 <Icon className="h-5 w-5" /><span className="text-[10px] font-bold">{label}</span>
               </button>
             );
@@ -221,7 +292,7 @@ export default function Home_() {
         <Sheet title="Notifications" onClose={() => setShowInbox(false)}>
           {inbox.length === 0 ? <p className="text-sm text-brand-muted py-6 text-center">All quiet. Rent, bill and goal reminders show up here.</p> : (
             <div className="space-y-2">{inbox.map(i => (
-              <div key={i.id} className="card p-3.5"><p className="text-[13px] font-bold">{i.title}</p><p className="text-xs text-brand-muted mt-0.5">{i.body}</p><p className="text-[10px] text-[#B5AA95] mt-1">{new Date(i.at).toLocaleDateString("en-AE", { day: "numeric", month: "short" })}</p></div>
+              <div key={i.id} className="card p-3.5"><p className="text-[13px] font-bold">{i.title}</p><p className="text-xs text-brand-muted mt-0.5">{i.body}</p><p className="text-[10px] text-[#636366] mt-1">{new Date(i.at).toLocaleDateString("en-AE", { day: "numeric", month: "short" })}</p></div>
             ))}</div>
           )}
           <button onClick={() => { setShowInbox(false); setActiveTab("profile"); }} className="btn-ghost w-full rounded-full py-3 text-xs font-bold mt-4">Reminder settings</button>
