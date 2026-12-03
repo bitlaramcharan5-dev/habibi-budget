@@ -29,7 +29,7 @@ function CategorySelect({ value, onChange, className = "" }: { value: string; on
 }
 
 export default function LedgerView({ onImportComplete, transactions, onAdd, onDelete, onEdit, onRecategorize, lastImport, onGoChat = () => {} }: {
-  onImportComplete: (txs: any[]) => ImportSummary | void; transactions: any[]; onAdd: (tx: any) => void; onDelete: (index: number) => void; onEdit: (index: number, tx: any) => void;
+  onImportComplete: (txs: any[]) => ImportSummary | void | Promise<ImportSummary | void>; transactions: any[]; onAdd: (tx: any) => void; onDelete: (index: number) => void; onEdit: (index: number, tx: any) => void;
   onRecategorize: (index: number, category: string) => void; lastImport: ImportSummary | null; onGoChat?: () => void;
 }) {
   const [editIndex, setEditIndex] = useState<number | null>(null);

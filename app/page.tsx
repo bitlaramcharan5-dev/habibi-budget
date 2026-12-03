@@ -5,6 +5,7 @@ import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { demoStore } from "@/lib/storage";
 import { extras, Goal, InboxItem, Budget } from "@/lib/extras";
 import { readCloud, writeCloud } from "@/lib/cloud";
+import { fetchTxs, insertTxs, updateTx, deleteTx, encryptExistingTxs } from "@/lib/txCloud";
 import { rollBudgets } from "@/lib/budget";
 import { runReminders } from "@/lib/reminders";
 import { Bill, normalizeCategory, isIncome, spendOf } from "@/lib/finance";
@@ -123,7 +124,7 @@ export default function Home_() {
     // Goals, bills and budgets follow the account. Use the saved copy when there is one;
     // otherwise move what this device already holds up to the account (one-time migration).
     {
-      const cloud = readCloud(user); const up: any = {};
+      const cloud = await readCloud(user); const up: any = {};
       const pick = <T,>(key: "goals" | "bills" | "budgets" | "budgetsNext" | "chats", local: T[], save: (v: T[]) => void, set?: (v: T[]) => void) => {
         const c = (cloud as any)[key];
         if (Array.isArray(c)) { save(c); if (set) set(c); } else if (local.length) up[key] = local;
@@ -145,8 +146,12 @@ export default function Home_() {
     const { data: prof } = await supabase.from("profiles").select("*").eq("id", user.id).single();
     if (prof) {
       setProfile(withExtra(prof));
-      const { data: txs } = await supabase.from("transactions").select("*").eq("user_id", user.id).order("date", { ascending: false });
-      if (txs) setTransactions(txs);
+      const encTxs = await fetchTxs();
+      if (encTxs) { setTransactions(encTxs); encryptExistingTxs(); }
+      else {
+        const { data: txs } = await supabase.from("transactions").select("*").eq("user_id", user.id).order("date", { ascending: false });
+        if (txs) setTransactions(txs);
+      }
     }
     setLoading(false);
   }, []);
@@ -193,7 +198,7 @@ export default function Home_() {
 
   const saveTxs = (next: any[]) => { if (demoMode) demoStore.saveTransactions(next); setTransactions(next); };
 
-  const handleImportComplete = (newTxs: any[]): ImportSummary => {
+  const handleImportComplete = async (newTxs: any[]): Promise<ImportSummary> => {
     const clean = newTxs.filter(t => t && t.merchant && typeof t.amount === "number" && t.date).map(t => cleanTx(t, learned));
     const seen = new Set(transactions.map(t => `${t.merchant}|${Number(t.amount)}|${t.date}`));
     const fresh = clean.filter(t => { const k = `${t.merchant}|${t.amount}|${t.date}`; if (seen.has(k)) return false; seen.add(k); return true; });
@@ -204,9 +209,13 @@ export default function Home_() {
     };
     if (demoMode) { const merged = [...fresh, ...transactions]; demoStore.saveTransactions(merged); setTransactions(merged); }
     else if (userId && fresh.length) {
-      const rows = fresh.map(t => ({ ...t, user_id: userId }));
-      supabase.from("transactions").insert(rows).then(() => {});
-      setTransactions(prev => [...rows, ...prev]);
+      const inserted = await insertTxs(fresh);
+      if (inserted) setTransactions(prev => [...inserted, ...prev]);
+      else {
+        const rows = fresh.map(t => ({ ...t, user_id: userId }));
+        supabase.from("transactions").insert(rows).then(() => {});
+        setTransactions(prev => [...rows, ...prev]);
+      }
     } else setTransactions(prev => [...fresh, ...prev]);
     setLastImport(summary);
     return summary;
@@ -218,7 +227,11 @@ export default function Home_() {
     const clean = cleanTx(tx, learned);
     clean.category = tx.category || clean.category;
     if (demoMode) saveTxs([clean, ...transactions]);
-    else if (userId) { const { data } = await supabase.from("transactions").insert({ ...clean, user_id: userId }).select(); if (data && data[0]) setTransactions(prev => [data[0], ...prev]); }
+    else if (userId) {
+      const inserted = await insertTxs([clean]);
+      if (inserted && inserted[0]) setTransactions(prev => [inserted[0], ...prev]);
+      else { const { data } = await supabase.from("transactions").insert({ ...clean, user_id: userId }).select(); if (data && data[0]) setTransactions(prev => [data[0], ...prev]); }
+    }
     else setTransactions(prev => [clean, ...prev]);
     if (tx.category) setLearned(learnCategory(tx.merchant, tx.category));
   };
@@ -228,7 +241,13 @@ export default function Home_() {
     const clean = { merchant: String(tx.merchant), amount: Number(tx.amount), category: String(tx.category || "Uncategorized"), date: String(tx.date) };
     const next = transactions.map((t, i) => (i === index ? { ...t, ...clean } : t));
     if (prev && prev.category !== clean.category) setLearned(learnCategory(clean.merchant, clean.category));
-    if (demoMode) saveTxs(next); else { if (prev?.id) await supabase.from("transactions").update(clean).eq("id", prev.id); setTransactions(next); }
+    if (demoMode) saveTxs(next); else {
+      if (prev?.id) {
+        const ok = await updateTx(prev.id, clean);
+        if (ok === null) await supabase.from("transactions").update(clean).eq("id", prev.id);
+      }
+      setTransactions(next);
+    }
   };
 
   // Changing a category teaches Habibi: every matching merchant follows, now and on future imports.
@@ -238,12 +257,18 @@ export default function Home_() {
     const key = merchantKey(tx.merchant);
     const next = transactions.map(t => (t === tx || (key && merchantKey(t.merchant) === key) ? { ...t, category } : t));
     if (demoMode) saveTxs(next);
-    else { setTransactions(next); next.forEach((t, i) => { if (t.id && t.category !== transactions[i].category) supabase.from("transactions").update({ category }).eq("id", t.id).then(() => {}); }); }
+    else { setTransactions(next); next.forEach((t, i) => { if (t.id && t.category !== transactions[i].category) updateTx(t.id, { category }).then(ok => { if (ok === null) supabase.from("transactions").update({ category }).eq("id", t.id).then(() => {}); }); }); }
   };
 
   const handleDelete = async (index: number) => {
     const tx = transactions[index]; const next = transactions.filter((_, i) => i !== index);
-    if (demoMode) saveTxs(next); else { if (tx?.id) await supabase.from("transactions").delete().eq("id", tx.id); setTransactions(next); }
+    if (demoMode) saveTxs(next); else {
+      if (tx?.id) {
+        const ok = await deleteTx(tx.id);
+        if (ok === null) await supabase.from("transactions").delete().eq("id", tx.id);
+      }
+      setTransactions(next);
+    }
   };
 
   const handleSignOut = async () => {
