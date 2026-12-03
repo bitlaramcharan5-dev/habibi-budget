@@ -112,6 +112,7 @@ For a single-total receipt (like a restaurant or supermarket bill), return one t
 Do not output markdown code blocks or any surrounding text. Return ONLY the valid JSON array.`;
       let txs: any[] = [];
       let lastErr = "";
+      const errs: string[] = [];
       for (const model of [VISION_MODEL, VISION_FALLBACK]) {
         try {
           const out = await callVision(model, vPrompt, fileContent);
@@ -119,9 +120,11 @@ Do not output markdown code blocks or any surrounding text. Return ONLY the vali
           break;
         } catch (err: any) {
           lastErr = err?.message || "vision read failed";
+          errs.push(`${model}: ${String(lastErr).slice(0, 160)}`);
           console.warn(`receipt-image failed with ${model}: ${lastErr}`);
         }
       }
+      lastErr = errs.join(" || ") || lastErr;
       const transactions = txs.filter(validTx).map(t => { const category = normalizeCategory(String(t.merchant), String(t.category || "")); const inc = ["Salary","Freelance & Side Income","Bonus","Refunds & Cashback","Family Support Received","Other Income"].includes(category); return { ...t, category, amount: inc ? Math.abs(Number(t.amount)) : Number(t.amount) }; });
       if (!transactions.length) {
         return NextResponse.json({ error: `Could not read any amounts from that photo. Try a clearer, well-lit shot of the receipt.${lastErr ? " [" + String(lastErr).slice(0, 200) + "]" : ""}` }, { status: lastErr ? 502 : 422 });
