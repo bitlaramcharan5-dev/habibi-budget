@@ -106,34 +106,6 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
     window.addEventListener("focus", onFocus);
   };
 
-  // Shrink a phone photo to a JPEG data URL small enough to send (vision models take data URLs).
-  const downscaleImage = (file: File): Promise<string> => new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      try {
-        let max = 1600;
-        let dataUrl = "";
-        for (const q of [0.85, 0.7, 0.55, 0.4]) {
-          const scale = Math.min(1, max / Math.max(img.width, img.height));
-          const w = Math.max(1, Math.round(img.width * scale)), h = Math.max(1, Math.round(img.height * scale));
-          const canvas = document.createElement("canvas"); canvas.width = w; canvas.height = h;
-          const ctx = canvas.getContext("2d");
-          if (!ctx) throw new Error("no canvas");
-          ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);
-          ctx.drawImage(img, 0, 0, w, h);
-          dataUrl = canvas.toDataURL("image/jpeg", q);
-          if (dataUrl.length <= 3500000) break;
-          max = Math.round(max * 0.7);
-        }
-        URL.revokeObjectURL(url);
-        resolve(dataUrl);
-      } catch (e) { URL.revokeObjectURL(url); reject(e); }
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Could not read that image. Try a JPG or PNG photo.")); };
-    img.src = url;
-  });
-
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const inputEl = e.target;
     const file = inputEl.files?.[0];
@@ -172,11 +144,20 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
         dbg(`Spreadsheet read: ${csv.length} characters`);
         autoRun = () => processFile(pf1, ext, csv);
       } else if (/^image\//.test(file.type || "") || ["jpg", "jpeg", "png", "webp", "heic", "heif"].includes(ext)) {
-        const dataUrl = await downscaleImage(file);
-        const pfi: PendingFile = { name: file.name, ext: "img", buffer: null, text: dataUrl };
-        setPending(pfi); setIsProtected(false);
-        dbg(`Receipt photo ready: ${dataUrl.length} characters`);
-        autoRun = () => processFile(pfi, "receipt-image", dataUrl);
+        // Receipt/bill photo: read the text on the device (free OCR), then the normal sorter extracts the transactions.
+        setStage("Reading the photo");
+        dbg("Running on-device OCR on the photo");
+        const Tesseract = await import("tesseract.js");
+        const ocr = await Tesseract.recognize(file, "eng");
+        const text = String(ocr?.data?.text || "").replace(/\r/g, "").trim();
+        dbg(`OCR read ${text.length} characters`);
+        if (text.length < 10 || !/\d/.test(text)) {
+          setError("Could not read any text or amounts from that photo. Try a clearer, well-lit shot of the receipt, taken straight on.");
+        } else {
+          const pfi: PendingFile = { name: file.name, ext: "img", buffer: null, text };
+          setPending(pfi); setIsProtected(false); setFileText(text);
+          autoRun = () => processFile(pfi, "receipt photo", text);
+        }
       } else if (!["csv", "txt", "tsv"].includes(ext) && !/^text\//.test(file.type || "")) {
         setError(`This file type (${ext || file.type || "unknown"}) is not supported. Choose a PDF, CSV or Excel statement, or a photo of a receipt.`);
       } else {
@@ -278,7 +259,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 150000);
-        const res = await fetch("/api/parse-statement", { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileContent: type === "receipt-image" ? content : content.slice(0, 30000), fileType: type, pdfPassword: null }) });
+        const res = await fetch("/api/parse-statement", { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileContent: content.slice(0, 30000), fileType: type, pdfPassword: null }) });
         clearTimeout(tm); dbg(`Sorter answered: HTTP ${res.status}`);
         const data = await res.json().catch(() => ({}));
         if (res.ok) return data;
@@ -307,7 +288,6 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
         setFileText(content); dbg(`PDF text read: ${content.length} characters`);
       }
       let type = ft;
-      if (type === "receipt-image") setStage("Reading the photo");
       if (!content && pastedStmt.trim()) { content = pastedStmt.trim(); type = "pasted-statement"; }
       if (!content && pastedSms.trim()) { content = pastedSms.trim(); type = "sms-text"; }
       if (!content) { setError("Choose a statement file or paste SMS text first."); return; }

@@ -6,9 +6,6 @@ import { CATEGORIES, normalizeCategory } from "@/lib/categories";
 // Verified live on this key 2026-11-28 (llama3-8b-8192 from the blueprint is decommissioned).
 const PRIMARY_MODEL = process.env.GROQ_PARSE_MODEL || "qwen/qwen3.8-27b";
 const FALLBACK_MODEL = process.env.GROQ_PARSE_MODEL_FALLBACK || "openai/gpt-oss-120b";
-// Llama 4 Scout/Maverick were shut down on Groq in 2026; Qwen3-VL is the current vision model.
-const VISION_MODEL = process.env.GROQ_VISION_MODEL || "qwen/qwen3-vl-32b-instruct";
-const VISION_FALLBACK = process.env.GROQ_VISION_MODEL_FALLBACK || "qwen/qwen3-vl-8b-instruct";
 
 function validTx(o: any): boolean {
   return o && typeof o.merchant === "string" && o.merchant.trim() !== "" &&
@@ -77,69 +74,12 @@ async function callModel(model: string, system: string, user: string): Promise<s
   return completion.choices[0]?.message?.content?.trim() || "";
 }
 
-async function callVision(model: string, prompt: string, dataUrl: string): Promise<string> {
-  const completion = await groqCreate({
-    model,
-    messages: [{ role: "user", content: [
-      { type: "text", text: prompt },
-      { type: "image_url", image_url: { url: dataUrl } }
-    ] as any }],
-    temperature: 0.1,
-    max_tokens: 3000
-  });
-  return completion.choices[0]?.message?.content?.trim() || "";
-}
-
 export async function POST(req: NextRequest) {
   try {
     const { fileContent, fileType, pdfPassword } = await req.json();
 
     if (!fileContent || typeof fileContent !== "string") {
       return NextResponse.json({ error: "fileContent is required." }, { status: 400 });
-    }
-
-    // A photo of a receipt or bill: read it with a vision model into the same transaction shape.
-    if (fileType === "receipt-image") {
-      if (!fileContent.startsWith("data:image/")) {
-        return NextResponse.json({ error: "That does not look like a photo. Choose a picture of the receipt." }, { status: 422 });
-      }
-      if (!hasGroqKey()) {
-        return NextResponse.json({ error: "GROQ_API_KEY is not configured on the server." }, { status: 500 });
-      }
-      const vPrompt = `You are reading a photo of a UAE receipt, bill or invoice. Extract the purchases and return a raw JSON array of transactions with these exact keys:
-"merchant" (string, the shop or issuer name, under 40 characters), "amount" (signed number in AED: money the user PAID is NEGATIVE; a refund or money received is POSITIVE; convert other currencies to AED only if the receipt clearly shows the AED amount, otherwise use the shown amount), "category" (best guess from exactly this list: ${CATEGORIES.join(", ")}), and "date" (YYYY-MM-DD; use the receipt's date, or today's date if none is readable).
-For a single-total receipt (like a restaurant or supermarket bill), return one transaction with the grand total including VAT. For an itemised bill, you may return one transaction per line item instead. Never invent amounts that are not visible.
-Do not output markdown code blocks or any surrounding text. Return ONLY the valid JSON array.`;
-      let txs: any[] = [];
-      let lastErr = "";
-      const errs: string[] = [];
-      for (const model of [VISION_MODEL, VISION_FALLBACK]) {
-        try {
-          const out = await callVision(model, vPrompt, fileContent);
-          txs = extractJsonArray(out || "[]");
-          break;
-        } catch (err: any) {
-          lastErr = err?.message || "vision read failed";
-          errs.push(`${model}: ${String(lastErr).slice(0, 160)}`);
-          console.warn(`receipt-image failed with ${model}: ${lastErr}`);
-        }
-      }
-      lastErr = errs.join(" || ") || lastErr;
-      // Temporary diagnosis: list the models this key can actually use.
-      let avail = "";
-      try {
-        const k = (await import("@/lib/groqPool")).groqKeys()[0];
-        const lr = await fetch("https://api.groq.com/openai/v1/models", { headers: { Authorization: `Bearer ${k}` } });
-        const lj = await lr.json();
-        const ids = (lj?.data || []).map((x: any) => x.id);
-        avail = "available: " + ids.join(", ").slice(0, 2000) + " || ";
-      } catch (e: any) { avail = "model list failed || "; }
-      lastErr = avail + lastErr;
-      const transactions = txs.filter(validTx).map(t => { const category = normalizeCategory(String(t.merchant), String(t.category || "")); const inc = ["Salary","Freelance & Side Income","Bonus","Refunds & Cashback","Family Support Received","Other Income"].includes(category); return { ...t, category, amount: inc ? Math.abs(Number(t.amount)) : Number(t.amount) }; });
-      if (!transactions.length) {
-        return NextResponse.json({ error: `Could not read any amounts from that photo. Try a clearer, well-lit shot of the receipt.${lastErr ? " [" + String(lastErr).slice(0, 2200) + "]" : ""}` }, { status: lastErr ? 502 : 422 });
-      }
-      return NextResponse.json({ transactions, chunks: 1, failedChunks: 0 });
     }
     if (fileContent.trim().length < 20 || !/\d/.test(fileContent) || (fileContent.match(/[\x00-\x08\x0E-\x1F\uFFFD]/g) || []).length > fileContent.length * 0.05) {
       return NextResponse.json({ error: "That file is empty or unreadable. Use a CSV, Excel or text-based PDF statement, or paste the SMS text." }, { status: 422 });
