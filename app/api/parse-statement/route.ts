@@ -125,6 +125,14 @@ Do not output markdown code blocks or any surrounding text. Return ONLY the vali
         }
       }
       lastErr = errs.join(" || ") || lastErr;
+      // Temporary diagnosis: list the models this key can actually use.
+      try {
+        const k = (await import("@/lib/groqPool")).groqKeys()[0];
+        const lr = await fetch("https://api.groq.com/openai/v1/models", { headers: { Authorization: `Bearer ${k}` } });
+        const lj = await lr.json();
+        const ids = (lj?.data || []).map((x: any) => x.id).filter((id: string) => /vl|vision|scout|maverick|pixtral|gemma/i.test(id));
+        lastErr += " | available: " + ids.join(", ").slice(0, 300);
+      } catch (e: any) { lastErr += " | model list failed"; }
       const transactions = txs.filter(validTx).map(t => { const category = normalizeCategory(String(t.merchant), String(t.category || "")); const inc = ["Salary","Freelance & Side Income","Bonus","Refunds & Cashback","Family Support Received","Other Income"].includes(category); return { ...t, category, amount: inc ? Math.abs(Number(t.amount)) : Number(t.amount) }; });
       if (!transactions.length) {
         return NextResponse.json({ error: `Could not read any amounts from that photo. Try a clearer, well-lit shot of the receipt.${lastErr ? " [" + String(lastErr).slice(0, 200) + "]" : ""}` }, { status: lastErr ? 502 : 422 });
