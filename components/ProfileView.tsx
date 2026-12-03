@@ -3,7 +3,8 @@ import React from "react";
 
 import { useState, useEffect } from "react";
 import { AGENTS } from "@/lib/agents";
-import { LogOut, PlayCircle, Mail, Wallet, Home, Users, MapPin, Pencil, Bell, BellRing, Briefcase, GraduationCap, Rocket, ChevronDown, Palmtree, Flame, Timer, BarChart3, Compass, Crown, Scale} from "lucide-react";
+import { LogOut, PlayCircle, Mail, Wallet, Home, Users, MapPin, Pencil, Bell, BellRing, Briefcase, GraduationCap, Rocket, ChevronDown, Palmtree, Flame, Timer, BarChart3, Compass, Crown, Scale, Trash2} from "lucide-react";
+import { supabase } from "@/lib/supabase";
 
 const PERSONA_ICON: Record<string, React.ComponentType<any>> = { Salaried: Briefcase, Student: GraduationCap, Homemaker: Home, "Self-employed": Rocket };
 import { personaInfo, aed, rentFacts } from "@/lib/finance";
@@ -58,6 +59,9 @@ export default function ProfileView({ profile, email, demoMode, onSignOut, onOpe
 }) {
   const [edit, setEdit] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [prefs, setPrefs] = useState<NotifPrefs>(extras.prefs());
   const [perm, setPerm] = useState<string>("default");
   const [f, setF] = useState<any>({});
@@ -72,6 +76,21 @@ export default function ProfileView({ profile, email, demoMode, onSignOut, onOpe
   const save = () => {
     onUpdate({ salary_aed: Number(f.salary_aed) || 0, rent_amount: Number(f.rent_amount) || 0, rent_cheques: Number(f.rent_cheques) || 1, rent_next_due: f.rent_next_due || undefined, remittance_target: Number(f.remittance_target) || 0, lifestyle_area: f.lifestyle_area, household_size: Number(f.household_size) || 1, persona: f.persona });
     setEdit(false);
+  };
+  const doDelete = async () => {
+    setDeleting(true); setDeleteError("");
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch("/api/delete-account", { method: "POST", headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {} });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setDeleteError(data.error || "Could not delete right now. Try again later."); return; }
+      try { localStorage.clear(); } catch {}
+      onSignOut();
+    } catch {
+      setDeleteError("Could not reach the server. Try again later.");
+    } finally {
+      setDeleting(false);
+    }
   };
   const inp = "w-full input-soft rounded-2xl px-4 py-3 text-sm";
 
@@ -158,7 +177,27 @@ export default function ProfileView({ profile, email, demoMode, onSignOut, onOpe
       <button onClick={onSignOut} className="w-full rounded-2xl py-3.5 border border-transparent text-[#0476D0] bg-[rgba(4,118,208,0.10)] flex items-center justify-center gap-2 font-bold text-sm hover:bg-[rgba(4,118,208,0.18)]">
         <LogOut className="h-4 w-4" /><span>{demoMode ? "Exit demo and clear data" : "Sign out"}</span>
       </button>
+      {!demoMode && (
+        <div className="fade-up fade-up-5">
+          <button onClick={() => setConfirmDelete(true)} className="w-full rounded-2xl py-3.5 border border-[#D00404]/30 text-[#D00404] bg-[rgba(208,4,4,0.06)] flex items-center justify-center gap-2 font-bold text-sm hover:bg-[rgba(208,4,4,0.12)]">
+            <Trash2 className="h-4 w-4" />Delete my account and data
+          </button>
+          <p className="text-center text-[10px] text-brand-muted mt-1.5">Removes your sign-in and everything saved with it. This cannot be undone.</p>
+        </div>
+      )}
+
       <p className="text-center text-[10px] text-brand-muted pb-4">Habibi Budget · AI guidance, not financial advice</p>
+
+      {confirmDelete && (
+        <Sheet title="Delete everything?" onClose={() => { if (!deleting) setConfirmDelete(false); }}>
+          <div className="space-y-3">
+            <p className="text-[13px] text-brand-muted leading-snug">Your Habibi account and everything saved with it (profile, goals, bills, budgets and chats) will be permanently deleted, and transactions stored on this device will be cleared. This cannot be undone.</p>
+            {deleteError && <p className="text-[12px] font-semibold text-[#D00404]">{deleteError}</p>}
+            <button onClick={doDelete} disabled={deleting} className="w-full rounded-full py-3.5 text-sm font-bold bg-[#D00404] text-white disabled:opacity-60">{deleting ? "Deleting…" : "Yes, delete everything"}</button>
+            <button onClick={() => setConfirmDelete(false)} disabled={deleting} className="btn-ghost w-full rounded-full py-3 text-xs font-bold">Keep my account</button>
+          </div>
+        </Sheet>
+      )}
 
       {edit && (
         <Sheet title="Edit my details" onClose={() => setEdit(false)}>
