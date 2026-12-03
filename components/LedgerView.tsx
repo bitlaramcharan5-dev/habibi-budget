@@ -5,6 +5,8 @@ import { Upload, Lock, ClipboardPaste, Plus, Trash2, Pencil, Search, FileText, C
 import MerchantAvatar from "./MerchantAvatar";
 import { CATEGORY_DEFS, CATEGORY_COLOR, CATEGORY_GROUP, normalizeCategory, isIncome, aed } from "@/lib/finance";
 import { Sheet, EmptyState } from "@/components/ui";
+import { maskSensitive } from "@/lib/mask";
+import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 
 type PendingFile = { name: string; ext: string; buffer: ArrayBuffer | null; text: string | null };
 export interface ImportSummary { added: number; skipped: number; spend: number; income: number; review: number }
@@ -255,11 +257,22 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
   };
 
   const callParser = async (content: string, type: string) => {
+    // Hide account numbers, IBAN, IFSC, card and Emirates ID numbers here on the
+    // device, before anything is sent. Only the last 4 digits of each survive.
+    const { masked, total: hiddenCount } = maskSensitive(content);
+    if (hiddenCount > 0) dbg(`Hid ${hiddenCount} sensitive number(s) before sending`);
+    let authHeaders: Record<string, string> = {};
+    if (isSupabaseConfigured) {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.access_token) authHeaders.Authorization = `Bearer ${session.access_token}`;
+      } catch {}
+    }
     let lastMsg = "";
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 150000);
-        const res = await fetch("/api/parse-statement", { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileContent: content.slice(0, 30000), fileType: type, pdfPassword: null }) });
+        const res = await fetch("/api/parse-statement", { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json", ...authHeaders }, body: JSON.stringify({ fileContent: masked.slice(0, 30000), fileType: type, pdfPassword: null }) });
         clearTimeout(tm); dbg(`Sorter answered: HTTP ${res.status}`);
         const data = await res.json().catch(() => ({}));
         if (res.ok) return data;
@@ -379,7 +392,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
           <input type="file" accept=".pdf,application/pdf,.csv,text/csv,.xlsx,.xls,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.txt,text/plain,image/*" onChange={handleFileChange} onClick={armPickerWatch} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Choose statement file" data-testid="file-input" />
           <div className="mx-auto w-11 h-11 rounded-2xl bg-brand-foam flex items-center justify-center mb-2"><Upload className="h-5 w-5 text-brand-mid" /></div>
           <p className="text-xs font-semibold">{pending ? pending.name : "Choose a PDF, CSV or Excel file, or a photo of a bill or receipt"}</p>
-          <p className="text-[10px] text-brand-muted mt-1">Files and photos are opened on your phone. Only the contents are sent to the AI.</p>
+          <p className="text-[10px] text-brand-muted mt-1">Your file is never stored. Account, card and IBAN numbers are hidden on your phone before anything is sent to the AI.</p>
         </div>
         {isProtected && (
           <div className="rounded-2xl bg-brand-peach p-3 space-y-2">

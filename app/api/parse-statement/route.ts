@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { groqCreate, hasGroqKey } from "@/lib/groqPool";
 import { CATEGORIES, normalizeCategory } from "@/lib/categories";
+import { maskSensitive } from "@/lib/mask";
+import { rateLimit, clientIp } from "@/lib/rateLimit";
+import { verifyUser, supabaseConfigured } from "@/lib/authCheck";
 
 
 // Verified live on this key 2026-11-28 (llama3-8b-8192 from the blueprint is decommissioned).
@@ -76,7 +79,24 @@ async function callModel(model: string, system: string, user: string): Promise<s
 
 export async function POST(req: NextRequest) {
   try {
-    const { fileContent, fileType, pdfPassword } = await req.json();
+    // Cost guard: this endpoint spends the server's AI credit, so it is rate limited.
+    // Signed-in users get a per-user limit; everyone else shares a strict per-IP limit.
+    const userId = await verifyUser(req);
+    const rl = userId
+      ? rateLimit("parse:u:" + userId, 20, 60 * 60 * 1000)
+      : rateLimit("parse:ip:" + clientIp(req), 3, 10 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json({ error: `Too many imports right now. Try again in about ${Math.ceil(rl.retryAfterSec / 60)} minute(s).` }, { status: 429 });
+    }
+    if (supabaseConfigured() && !userId) {
+      return NextResponse.json({ error: "Sign in to import a statement." }, { status: 401 });
+    }
+
+    const { fileContent: rawContent, fileType, pdfPassword } = await req.json();
+
+    // Defence in depth: the browser already hides account/card numbers; mask again
+    // here in case a caller skips the app and posts raw statement text directly.
+    const fileContent = typeof rawContent === "string" ? maskSensitive(rawContent).masked : rawContent;
 
     if (!fileContent || typeof fileContent !== "string") {
       return NextResponse.json({ error: "fileContent is required." }, { status: 400 });
