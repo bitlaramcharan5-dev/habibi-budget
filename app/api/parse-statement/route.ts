@@ -6,8 +6,9 @@ import { CATEGORIES, normalizeCategory } from "@/lib/categories";
 // Verified live on this key 2026-11-28 (llama3-8b-8192 from the blueprint is decommissioned).
 const PRIMARY_MODEL = process.env.GROQ_PARSE_MODEL || "qwen/qwen3.8-27b";
 const FALLBACK_MODEL = process.env.GROQ_PARSE_MODEL_FALLBACK || "openai/gpt-oss-120b";
-const VISION_MODEL = process.env.GROQ_VISION_MODEL || "meta-llama/llama-4-scout-17b-16e-instruct";
-const VISION_FALLBACK = process.env.GROQ_VISION_MODEL_FALLBACK || "meta-llama/llama-4-maverick-17b-128e-instruct";
+// Llama 4 Scout/Maverick were shut down on Groq in 2026; Qwen3-VL is the current vision model.
+const VISION_MODEL = process.env.GROQ_VISION_MODEL || "qwen/qwen3-vl-32b-instruct";
+const VISION_FALLBACK = process.env.GROQ_VISION_MODEL_FALLBACK || "qwen/qwen3-vl-8b-instruct";
 
 function validTx(o: any): boolean {
   return o && typeof o.merchant === "string" && o.merchant.trim() !== "" &&
