@@ -6,7 +6,9 @@ export interface Budget { category: string; limit: number }
 export interface NotifPrefs { rent: boolean; bills: boolean; subscriptions: boolean; goals: boolean; nudges: boolean }
 export interface InboxItem { id: string; kind: keyof NotifPrefs; title: string; body: string; at: string; read: boolean }
 
-const K = { bills: "habibi_bills", goals: "habibi_sprints", prefs: "habibi_notif_prefs", inbox: "habibi_inbox", sent: "habibi_notified", budgets: "habibi_budgets", budgetsNext: "habibi_budgets_next", budgetMonth: "habibi_budget_month" };
+const K = { bills: "habibi_bills", goals: "habibi_sprints", prefs: "habibi_notif_prefs", inbox: "habibi_inbox", sent: "habibi_notified", budgets: "habibi_budgets", budgetsNext: "habibi_budgets_next", budgetMonth: "habibi_budget_month", chats: "habibi_chats" };
+
+export interface ChatConvo { id: string; title: string; at: number; messages: { sender: "ai" | "user"; agent?: string; text: string }[] }
 
 function get<T>(key: string, fallback: T): T {
   try { const r = window.localStorage.getItem(key); return r ? (JSON.parse(r) as T) : fallback; } catch { return fallback; }
@@ -24,6 +26,8 @@ export const extras = {
   saveBudgetsNext: (b: Budget[]) => set(K.budgetsNext, b),
   budgetMonth: (): string => get<string>(K.budgetMonth, ""),
   saveBudgetMonth: (m: string) => set(K.budgetMonth, m),
+  chats: (): ChatConvo[] => get<ChatConvo[]>(K.chats, []),
+  saveChats: (c: ChatConvo[]) => set(K.chats, c.slice(0, 15)),
   prefs: (): NotifPrefs => ({ rent: true, bills: true, subscriptions: true, goals: true, nudges: true, ...get<Partial<NotifPrefs>>(K.prefs, {}) }),
   savePrefs: (p: NotifPrefs) => set(K.prefs, p),
   inbox: (): InboxItem[] => get<InboxItem[]>(K.inbox, []),

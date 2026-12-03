@@ -124,10 +124,11 @@ export default function Home_() {
     // otherwise move what this device already holds up to the account (one-time migration).
     {
       const cloud = readCloud(user); const up: any = {};
-      const pick = <T,>(key: "goals" | "bills" | "budgets" | "budgetsNext", local: T[], save: (v: T[]) => void, set: (v: T[]) => void) => {
+      const pick = <T,>(key: "goals" | "bills" | "budgets" | "budgetsNext" | "chats", local: T[], save: (v: T[]) => void, set?: (v: T[]) => void) => {
         const c = (cloud as any)[key];
-        if (Array.isArray(c)) { save(c); set(c); } else if (local.length) up[key] = local;
+        if (Array.isArray(c)) { save(c); if (set) set(c); } else if (local.length) up[key] = local;
       };
+      pick<import("@/lib/extras").ChatConvo>("chats", extras.chats(), extras.saveChats);
       pick<Goal>("goals", extras.goals(), extras.saveGoals, setGoals);
       pick<Bill>("bills", extras.bills(), extras.saveBills, setBills);
       pick<Budget>("budgets", extras.budgets(), extras.saveBudgets, setBudgets);

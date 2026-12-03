@@ -103,7 +103,8 @@ const ALIAS: Record<string, string> = {
   food: "Restaurants", restaurants: "Restaurants", dining: "Restaurants", transport: "Ride Apps", debt: "Loan & EMI",
   income: "Salary", travel: "Travel & Flights", cash: "ATM Withdrawals", atm: "ATM Withdrawals", fees: "Bank Charges & Fees",
   entertainment: "Entertainment & Cinema", health: "Doctor & Clinic", shopping: "Malls & General POS", subscriptions: "Streaming",
-  other: "Uncategorized", education: "Tuition & Courses", "bnpl": "BNPL", remittance: "Remittance", groceries: "Groceries", rent: "Rent"
+  other: "Uncategorized", education: "Tuition & Courses", "bnpl": "BNPL", remittance: "Remittance", groceries: "Groceries", rent: "Rent",
+  fuel: "Fuel", petrol: "Fuel", diesel: "Fuel", gasoline: "Fuel", gas: "Fuel", "gas station": "Fuel", "petrol pump": "Fuel", "filling station": "Fuel"
 };
 
 // [pattern, category]. First match wins, so specific rules come before broad ones.
@@ -127,7 +128,7 @@ const RULES: [RegExp, string][] = [
   [/netflix|shahid|disney|prime video|amazon prime|hbo|crunchyroll|osn\+|apple tv|youtube premium|youtube|twitch|game pass|xbox|ps plus|playstation plus|nintendo online|streaming|subscription|subscr|monthly plan|annual plan|starz|tod\b|viu\b|mubi|hotstar|jiocinema|sonyliv|zee5/, "Streaming"],
   [/service charge|maintenance fee|owners? association|oa fee|plumb|electrician|handyman|ac repair|ac service|pest control|urban company|justlife|cleaning service/, "Maintenance & Service Charges"],
   [/dewa|sewa|fewa|addc|aadc|etihad water|empower|district cooling|chiller|tabreed|water bill|electricity|adm power|utility|utilities/, "DEWA (Electricity & Water)"],
-  [/gas bill|lpg|cooking gas|\bgas\b(?! station)|brighter gas|dgas|adgas|union gas|emirates gas/, "Gas"],
+  [/gas bill|lpg|cooking gas|brighter gas|dgas|adgas|union gas|emirates gas|gas cylinder|gas refill|central gas|dubai gas/, "Gas"],
   [/ikea|home centre|homes r us|pan emirates|danube home|2xl|royal furniture|marina home|west elm|furniture|mattress|home box|ez ?home|bed ?bath|sleep|ace hardware|hardware/, "Furniture & Home"],
   [/virgin mobile|swyp|salam mobile|mobile recharge|top ?up|prepaid|five mobile|postpaid|\bdu mobile|\bdu\b(?! ?exch)|etisalat mobile/, "Mobile"],
   [/etisalat|\be&\b|eand|wifi|broadband|internet|fibre|fiber|home wireless|elife|du home|home internet/, "Internet"],
@@ -141,7 +142,7 @@ const RULES: [RegExp, string][] = [
   [/water bottle|mai dubai|masafi|arwa|al ain water|water delivery|water cooler|snack|vending|kiosk|chips|candy|chocolate|cold drinks?|soft drink|pepsi|coca ?cola|red bull|monster energy|redbull|7[- ]?eleven|circle k|\bcafeteria|tuck shop|mini ?mart|convenience|baqala|grocery shop/, "Water & Snacks"],
   [/carrefour|lulu|spinneys|waitrose|union ?co-?op|\bcoop\b|choithrams|\bviva\b|farm fresh|al maya|nesto|grandiose|geant|giant|day to day|talabat mart|supermarket|hypermarket|grocer|fresh market|organic|ripe|west zone|al adil|aswaaq|safeer|sharjah coop|emirates coop|greengrocer|fruits? ?(&|and)? ?veg|butcher|meat shop|fish market/, "Groceries"],
   [/restaurant|resto\b|grill|kitchen|diner|bistro|brasserie|steakhouse|sushi|cheesecake factory|chili|applebee|tgi|wagamama|operation falafel|zaatar w zeit|bu ?khalid|brunch|buffet|biryani|tandoor|curry|noodle|thai|ramen|lebanese|iranian|arabic|mandi|majlis|seafood|trattoria|ristorante|tikka|kebab|cantina|eatery|food court|foodcourt|catering|dine\b|dining|salt ?bae|nusr|zuma|nobu|la petite|pierchic|ravi|karachi darbar|sind punjab|saravana|rangoli|aryaas|bikanervala|haldiram/, "Restaurants"],
-  [/adnoc|enoc|eppco|emarat|fuel|petrol|gas station|service station|\bshell\b|\bbp\b|total energies|caltex|sahara petrol/, "Fuel"],
+  [/adnoc|enoc|eppco|emarat|fuel|petrol|gas station|service station|\bshell\b|\bbp\b|total energies|caltex|sahara petrol|\bgas\b|gasoline|diesel|filling station|petrol pump/, "Fuel"],
   [/\bsalik\b|darb\b|parkin|mawaqif|park ?n ?go|toll|ppark|pay ?park/, "Parking & Salik"],
   [/careem(?! food)|uber(?! ?eats)|bolt\b|yango|\bhala\b|jeeny|\bride\b|blacklane|rides?/, "Ride Apps"],
   [/dubai taxi|emirates taxi|arabia taxi|taxi|\bcab\b|limousine|limo|kabi|\bddc\b|rta taxi/, "Taxi"],

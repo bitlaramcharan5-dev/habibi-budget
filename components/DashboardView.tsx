@@ -150,7 +150,7 @@ export default function DashboardView({ profile, transactions, bills, goals, unr
                 <CategoryIcon category={c.category} color={CATEGORY_COLOR[c.category] || "#2C2C2E"} box={36} size={16} />
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold truncate">{c.category}</p>
-                  <p className="text-[11px] text-brand-muted">{aed(c.total)}{c.planned ? `/${fmt(c.planned)}` : ""}</p>
+                  <p className="text-[11px] text-brand-muted">{aed(c.total)}</p>
                 </div>
                 <Ring pct={c.planned ? Math.min(100, (c.total / Math.max(1, c.planned)) * 100) : (c.total / maxCat) * 100} size={40} color={c.over !== undefined && c.over >= 0.2 ? "#0476D0" : "#30D158"} />
               </div>

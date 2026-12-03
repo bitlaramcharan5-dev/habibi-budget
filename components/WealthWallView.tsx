@@ -94,6 +94,12 @@ export default function WealthWallView({ goals, bills, budgets, budgetsNext, tra
 
   const totBudget = budgets.reduce((a, b) => a + b.limit, 0);
   const totSpent = budgets.reduce((a, b) => a + spentIn(cm, month, b.category), 0);
+  // Everything actually spent this month, including categories with no budget yet (fuel, etc.).
+  const INTERNAL = ["Rent", "Rent Cheques", "Remittance", "Transfers", "Credit Card Payments", "Savings", "Investments"];
+  const monthSpend = Object.entries(cm[month] || {}).filter(([c]) => !INTERNAL.includes(c));
+  const allSpent = monthSpend.reduce((a, [, v]) => a + v, 0);
+  const unbudgeted = monthSpend.filter(([c]) => !budgets.some(b => b.category === c)).sort((a, b) => b[1] - a[1]);
+  const unbudgetedSpent = unbudgeted.reduce((a, [, v]) => a + v, 0);
   const totNext = budgetsNext.reduce((a, b) => a + b.limit, 0);
   const income = Number(profile?.salary_aed) || 0;
   const pctOf = (a: number, b: number) => (b > 0 ? (a / b) * 100 : 0);
@@ -207,11 +213,23 @@ export default function WealthWallView({ goals, bills, budgets, budgetsNext, tra
         <div className="space-y-4 lg:grid lg:grid-cols-2 lg:gap-5 lg:space-y-0 lg:items-start">
           <div className="space-y-3">
             <div className="hero-card p-5 flex items-center justify-between fade-up">
-              <div><p className="text-[13px] text-white/70">Spent in {monthLabel(month)}</p><p className="font-display text-[30px] font-bold leading-tight mt-0.5">{aed(totSpent)}</p><p className="text-[12px] text-white/60 mt-0.5">of {aed(totBudget)} budgeted</p></div>
+              <div><p className="text-[13px] text-white/70">Spent in {monthLabel(month)}</p><p className="font-display text-[30px] font-bold leading-tight mt-0.5">{aed(allSpent)}</p><p className="text-[12px] text-white/60 mt-0.5">{aed(totSpent)} of {aed(totBudget)} budgeted{unbudgetedSpent > 0 ? `, ${aed(unbudgetedSpent)} outside budgets` : ""}</p></div>
               <Ring pct={pctOf(totSpent, totBudget)} size={64} stroke={5} color="#FFFFFF" track="rgba(255,255,255,0.18)" />
             </div>
             {budgets.length === 0 && <EmptyState icon={<Target className="h-8 w-8" strokeWidth={1.5} />} title="No budgets yet" body={transactions.length ? "Set a limit per category. Spending fills in from your real transactions." : "Add transactions or import a statement, then set a limit per category."} action={transactions.length ? <button onClick={suggest} className="btn-primary rounded-full px-5 py-2.5 text-xs font-bold flex items-center gap-1.5 mx-auto"><Wand2 className="h-4 w-4" />Suggest from my spending</button> : undefined} />}
             {budgets.map(b => <BudgetRow key={b.category} b={b} list={budgets} onChange={onBudgets} spent={spentIn(cm, month, b.category)} />)}
+            {unbudgeted.length > 0 && (
+              <div className="card p-4 space-y-2 fade-up">
+                <p className="text-xs font-bold">Spending without a budget</p>
+                <p className="text-[11px] text-brand-muted">These categories had real spending this month but no limit yet.</p>
+                {unbudgeted.map(([c, v]) => (
+                  <div key={c} className="flex items-center gap-3 rounded-2xl bg-brand-mist px-3.5 py-2.5">
+                    <div className="flex-1 min-w-0"><p className="text-[13px] font-semibold truncate">{c}</p><p className="text-[11px] text-brand-muted">{aed(v)} spent this month</p></div>
+                    <button onClick={() => onBudgets(upsert(budgets, c, roundLimit(v * 1.05)))} className="btn-ghost rounded-full px-3.5 py-1.5 text-[11px] font-bold shrink-0">Add budget</button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
           <div className="card p-4 space-y-2.5">
             <p className="text-xs font-bold">Add a category budget</p>

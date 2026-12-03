@@ -334,10 +334,10 @@ export function parseProposal(text: string, today = todayISO()): ParseResult {
   const t = String(text).trim();
   const question = QUESTION_START.test(t);
   // goals
-  if (!question && /\b(set|create|add|start|make|open|new)\b[^.?!]*\bgoal\b|\bgoal (of|to save)\b|\bsave (up )?(for|toward)s?\b[^.?!]*\d/i.test(t)) {
+  if (!question && (/\b(set|create|add|start|make|open|new)\b[^.?!]*\bgoal\b|\bgoal (of|to save)\b|\bsave (up )?(for|toward)s?\b[^.?!]*\d|\b(want|like|plan|planning|need|trying|going|hope|hoping|wish)\b[^.?!]{0,25}\bto save\b|\bsav(e|ing)( up)?\b[^.?!]{0,40}\b(for|toward)s?\b/i.test(t))) {
     const amt = extractAmount(t.replace(/\bgoal\b/gi, ""));
     let name = "";
-    const a = t.match(/\b(?:for|toward|towards)\s+(?:a |an |my |the )?([A-Za-z][\w&'-]*(?:\s+(?!(?:of|in|by|at)\b)[A-Za-z][\w&'-]*){0,1})/i);
+    const a = t.match(/\b(?:for|toward|towards)\s+(?:a |an |my |the )?([A-Za-z][\w&'-]*(?:\s+(?!(?:of|in|by|at|within)\b)[A-Za-z][\w&'-]*){0,1})/i);
     const b = t.match(/\b(?:a|an|my|new)\s+([A-Za-z][\w&'-]*(?:\s[A-Za-z][\w&'-]*)?)\s+goal\b/i);
     if (b && !/^(savings?|new|financial|money)$/i.test(b[1])) name = b[1]; else if (a && !/^(save|saving|goal|a goal|\d)/i.test(a[1])) name = a[1];
     name = name.replace(/\s+(of|to|for)$/i, "").trim();

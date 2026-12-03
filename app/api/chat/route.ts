@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { groqCreate, hasGroqKey } from "@/lib/groqPool";
 import { AGENTS, STYLE_RULES, pickAgent } from "@/lib/agents";
-import { Profile, Tx, Bill, factsBlock, canAfford, extractAmount, hasAbsurdAmount, parseProposal, spendOf, rentFacts, monthFacts, personaInfo, aed, normalizeCategory, monthLabel, prettyDate, aed2, detectCurrency, round2 } from "@/lib/finance";
+import { Profile, Tx, Bill, factsBlock, canAfford, extractAmount, hasAbsurdAmount, parseProposal, spendOf, isIncome, rentFacts, monthFacts, personaInfo, aed, normalizeCategory, monthLabel, prettyDate, aed2, detectCurrency, round2 } from "@/lib/finance";
+import { CATEGORY_COLOR } from "@/lib/categories";
 
 export const maxDuration = 60;
 
@@ -104,14 +105,22 @@ export async function POST(req: NextRequest) {
       if (cur) { const v = Number(conv[1]); return ret(`${v.toLocaleString("en-US")} ${cur.code} is about ${aed2(v * cur.rate)} at ${cur.rate} per ${cur.code}${cur.peg ? ", which is a fixed rate" : ". That is an approximate rate, so check your bank or exchange app for the real one"}.`, { agent: "ACCOUNTANT" }); }
     }
     if (/(exchange|conversion) rate|rate (to|for|of)\b[^.?]*\b(inr|rupee|usd|dollar|euro|pound)/.test(m)) return ret("I do not have a live exchange rate, and rates move every day. One fixed point: 1 USD is AED 3.6725. For rupees or other currencies, check your bank or exchange house app for today's rate and the fee together.", { agent: "ACCOUNTANT" });
-    const sv = message.replace(/,/g, "").match(/\bsave\s+(?:aed\s*)?(\d+(?:\.\d+)?)\s*(?:aed|dhs?|dirhams?)?\s*(?:in|within|over|by)\s*(\d+)\s*(month|week|year)s?/i);
+    const sv = message.replace(/,/g, "").match(/\bsave\s+(?:aed\s*)?(\d+(?:\.\d+)?)\s*(?:aed|dhs?|dirhams?)?(?:\s+for\s+(?:a\s+|an\s+|the\s+|my\s+)?(.+?))?\s*(?:in|within|over|by)\s*(\d+)\s*(month|week|year)s?/i);
     if (sv) {
-      const goalAmt = Number(sv[1]); const n = Number(sv[2]); const unit = sv[3].toLowerCase();
+      const goalAmt = Number(sv[1]); const n = Number(sv[3]); const unit = sv[4].toLowerCase();
+      const goalName = (sv[2] || "").replace(/[.?!,]+$/, "").trim();
       const months = unit === "year" ? n * 12 : unit === "week" ? Math.max(1, n / 4.345) : n;
       const perMonth = goalAmt / months;
       const left = Math.max(0, f.safeLeft);
       const fit = f.income <= 0 ? "Add your income in Profile and I will check it against what you can spare." : perMonth <= left ? `That fits inside the ${aed(f.safeLeft)} you have left to spend this month, so it is doable if you hold your other spending.` : `That is more than the ${aed(f.safeLeft)} you have left to spend this month, so you would need to cut spending or stretch the time.`;
-      return ret(`To save ${aed(goalAmt)} in ${n} ${unit}${n > 1 ? "s" : ""} you need about ${aed(perMonth)} a month, around ${aed(perMonth / 30)} a day. ${fit}`, { agent: "COACH", chips: ["Where did my money go?", "Can I afford 500 AED?"] });
+      const opts: any = { agent: "COACH", chips: ["Where did my money go?", "Can I afford 500 AED?"] };
+      let tail = "";
+      if (goalName && goalAmt >= 50 && goalAmt <= 10000000) {
+        const niceName = goalName.charAt(0).toUpperCase() + goalName.slice(1);
+        opts.proposal = { kind: "goal", merchant: niceName, amount: goalAmt, category: "Savings", date: new Date().toISOString().slice(0, 10) };
+        tail = " Nothing is saved yet. Tap Confirm below and I will add it to your Goals.";
+      }
+      return ret(`To save ${aed(goalAmt)} in ${n} ${unit}${n > 1 ? "s" : ""} you need about ${aed(perMonth)} a month, around ${aed(perMonth / 30)} a day. ${fit}${tail}`, opts);
     }
     // Budget plan: the code does the split, never the model.
     if (/\b(budget plan|plan for my salary|make (me )?a budget|budget for my salary|how should i split my salary)\b/.test(m)) {
@@ -181,8 +190,39 @@ export async function POST(req: NextRequest) {
       if (!amt) return NextResponse.json({ reply: `${hello}How much is it, in AED? I will check it against what is left this month.`, agent: "ORCHESTRATOR", chips: ["Can I afford 500 AED?", "Can I afford 2,500 AED?", "Can I afford 100 AED?"] });
       const a = canAfford(profile, txs, amt, bills);
       if (a.verdict === "unknown") return NextResponse.json({ reply: `${hello}${a.detail}`, agent: "ORCHESTRATOR", chips: ["My salary is 8,000 AED", "How do I add a statement?"] });
-      const reply = `${hello}${a.headline}. ${a.detail}${a.cheque ? " " + a.cheque : ""} ${flavor(a.verdict, slang)}`;
+      // Remembered goals count: money set aside for a goal is not spendable cash.
+      const matchGoal = goals.find(g => g.target > 0 && Math.abs(g.target - amt) <= Math.max(1000, g.target * 0.15));
+      const goalNote = matchGoal ? ` That is the target of your "${matchGoal.name}" goal (saved ${aed(matchGoal.saved)} of ${aed(matchGoal.target)}), and goal money is set aside, not spendable, so this check only counts your free cash.` : "";
+      const reply = `${hello}${a.headline}. ${a.detail}${a.cheque ? " " + a.cheque : ""}${goalNote} ${flavor(a.verdict, slang)}`;
       return NextResponse.json({ reply, agent: pickAgent(message, body.activeAgent), chips: chipsFor("afford", { hasRent: r.hasRent, hasData: f.hasData }), verdict: a.verdict });
+    }
+    // Charts and tables: the code computes the numbers here, the app draws them.
+    const wantsPie = /pie|chart|graph|donut|visuali|breakdown/.test(m) && !/afford/.test(m);
+    const wantsTable = /\btable\b/.test(m) || /(list|show)( me)?( my)?( recent)? (transactions|expenses|spending|purchases)/.test(m);
+    if (wantsPie || (wantsTable && /categor|spending|breakdown/.test(m))) {
+      const rows = [...f.categories].filter(c => c.total > 0).sort((a, b) => b.total - a.total);
+      if (!rows.length) return NextResponse.json({ reply: `${hello}There is no spending recorded this month yet, so there is nothing to chart. Add a few transactions or import a statement first.`, agent: "ANALYST", chips: ["How do I add a statement?"] });
+      const mKey = new Date().toISOString().slice(0, 7);
+      const total = rows.reduce((s, c) => s + c.total, 0);
+      if (wantsTable) {
+        return NextResponse.json({ reply: `${hello}Your spending by category for ${monthLabel(mKey)}. Total ${aed(total)}.`, agent: "ANALYST",
+          table: { title: `Spending by category, ${monthLabel(mKey)}`, columns: ["Category", "Spent", "Share"], rows: rows.map(c => [c.category, aed(c.total), `${Math.round((c.total / Math.max(1, total)) * 100)}%`]) },
+          chips: ["Show my spending as a pie chart", "Show my transactions"] });
+      }
+      const top = rows.slice(0, 7);
+      const rest = rows.slice(7).reduce((s, c) => s + c.total, 0);
+      const data = top.map(c => ({ label: c.category, value: round2(c.total), color: CATEGORY_COLOR[c.category] || "#0476D0" }));
+      if (rest > 0) data.push({ label: "Everything else", value: round2(rest), color: "#9BA7B4" });
+      return NextResponse.json({ reply: `${hello}Here is where your ${aed(total)} went in ${monthLabel(mKey)}. ${rows[0].category} is the biggest slice at ${aed(rows[0].total)}.`, agent: "ANALYST",
+        chart: { type: "pie", title: `Spending in ${monthLabel(mKey)}`, data },
+        chips: ["Show my transactions", "Can I afford 500 AED?"] });
+    }
+    if (wantsTable) {
+      const recent = [...txs].sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 10);
+      if (!recent.length) return NextResponse.json({ reply: `${hello}There are no transactions yet, so there is nothing to list. Add one or import a statement first.`, agent: "ANALYST", chips: ["How do I add a statement?"] });
+      return NextResponse.json({ reply: `${hello}Your ${recent.length} most recent transactions.`, agent: "ANALYST",
+        table: { title: "Recent transactions", columns: ["Date", "Merchant", "Category", "Amount"], rows: recent.map(t => [prettyDate(t.date), String(t.merchant).slice(0, 24), t.category, `${isIncome(t) ? "+" : "-"}${aed(Math.abs(Number(t.amount) || 0))}`]) },
+        chips: ["Show my spending as a pie chart", "Where did my money go?"] });
     }
     if (/rent/.test(m) && /(how much|monthly|per month|a month|cheque|due|when|next|pay)/.test(m) && !/afford/.test(m)) {
       if (!r.hasRent) return NextResponse.json({ reply: `${hello}You have no rent saved. You can add it in Profile.`, agent: "COACH", chips: chipsFor("rent", { hasRent: false, hasData: f.hasData }) });
@@ -207,7 +247,8 @@ export async function POST(req: NextRequest) {
     const key = pickAgent(message, body.activeAgent);
     const agent = AGENTS[key];
     const info = personaInfo(profile);
-    const sys = `${agent.systemPrompt}\n\n${STYLE_RULES}\n\n${info.toneHint}\n\nCONTEXT: FIRST_MESSAGE=${first ? "yes" : "no"}; ALLOW_SLANG=${slang || "none"}; USER_LIFE_SITUATION=${info.label}.\n\nFACTS:\n${factsBlock(profile, txs, bills)}\nGoals (money already set aside, NOT spendable cash): ${goals.length ? goals.map(g => `${g.name} (saved ${aed(g.saved)} of ${aed(g.target)})`).join("; ") : "none set"}.`;
+    const chatMemory = String(body.chatMemory || "").slice(0, 2000).trim();
+    const sys = `${agent.systemPrompt}\n\n${STYLE_RULES}\n\n${info.toneHint}\n\nCONTEXT: FIRST_MESSAGE=${first ? "yes" : "no"}; ALLOW_SLANG=${slang || "none"}; USER_LIFE_SITUATION=${info.label}.\n\nFACTS:\n${factsBlock(profile, txs, bills)}\nGoals (money already set aside, NOT spendable cash): ${goals.length ? goals.map(g => `${g.name} (saved ${aed(g.saved)} of ${aed(g.target)})`).join("; ") : "none set"}.${chatMemory ? `\n\nEarlier chats with this user (background context, may be old):\n${chatMemory}` : ""}`;
     const messages: any[] = [
       { role: "system", content: sys },
       ...history.filter(h => h && (h.role === "user" || h.role === "assistant")).map(h => ({ role: h.role, content: String(h.content).slice(0, 600) })),

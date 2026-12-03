@@ -5,7 +5,7 @@ import { supabase, isSupabaseConfigured } from "./supabase";
 import type { Goal, Budget } from "./extras";
 import type { Bill } from "./finance";
 
-export interface CloudData { goals?: Goal[]; bills?: Bill[]; budgets?: Budget[]; budgetsNext?: Budget[]; budgetMonth?: string }
+export interface CloudData { goals?: Goal[]; bills?: Bill[]; budgets?: Budget[]; budgetsNext?: Budget[]; budgetMonth?: string; chats?: import("./extras").ChatConvo[] }
 const KEY = "habibi_data";
 
 export const readCloud = (user: any): CloudData => (user?.user_metadata?.[KEY] as CloudData) || {};
