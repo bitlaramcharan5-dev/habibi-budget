@@ -204,7 +204,7 @@ export async function POST(req: NextRequest) {
       if (!rows.length) return NextResponse.json({ reply: `${hello}There is no spending recorded this month yet, so there is nothing to chart. Add a few transactions or import a statement first.`, agent: "ANALYST", chips: ["How do I add a statement?"] });
       const mKey = new Date().toISOString().slice(0, 7);
       const total = rows.reduce((s, c) => s + c.total, 0);
-      if (wantsTable) {
+      if (wantsTable && !wantsPie) {
         return NextResponse.json({ reply: `${hello}Your spending by category for ${monthLabel(mKey)}. Total ${aed(total)}.`, agent: "ANALYST",
           table: { title: `Spending by category, ${monthLabel(mKey)}`, columns: ["Category", "Spent", "Share"], rows: rows.map(c => [c.category, aed(c.total), `${Math.round((c.total / Math.max(1, total)) * 100)}%`]) },
           chips: ["Show my spending as a pie chart", "Show my transactions"] });
