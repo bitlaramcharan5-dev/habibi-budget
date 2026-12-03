@@ -16,6 +16,14 @@ function userClient(req: NextRequest) {
   });
 }
 
+// Writes go through the service role: a per-request anon client has no stored
+// session, so auth.updateUser fails with "Auth session missing!" on it.
+function adminClient() {
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
 export async function GET(req: NextRequest) {
   try {
     if (!supabaseConfigured()) return NextResponse.json({ error: "Accounts are not enabled." }, { status: 503 });
@@ -63,13 +71,14 @@ export async function POST(req: NextRequest) {
     const client = userClient(req);
     const { data: { user } } = await client.auth.getUser();
     const raw = user?.user_metadata?.[KEY];
+    const targetId = user?.id || userId;
     let current: any = {};
     if (typeof raw === "string") { try { current = JSON.parse(decryptString(raw)); } catch { current = {}; } }
     else if (raw && typeof raw === "object") current = raw;
 
     const merged = { ...current, ...patch };
     const sealed = encryptString(JSON.stringify(merged));
-    const { error } = await client.auth.updateUser({ data: { [KEY]: sealed } });
+    const { error } = await adminClient().auth.admin.updateUserById(targetId, { user_metadata: { [KEY]: sealed } });
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });
   } catch (error: any) {
