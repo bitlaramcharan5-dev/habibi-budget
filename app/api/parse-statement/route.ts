@@ -132,12 +132,12 @@ Do not output markdown code blocks or any surrounding text. Return ONLY the vali
         const lr = await fetch("https://api.groq.com/openai/v1/models", { headers: { Authorization: `Bearer ${k}` } });
         const lj = await lr.json();
         const ids = (lj?.data || []).map((x: any) => x.id);
-        avail = "available: " + ids.join(", ").slice(0, 700) + " || ";
+        avail = "available: " + ids.join(", ").slice(0, 2000) + " || ";
       } catch (e: any) { avail = "model list failed || "; }
       lastErr = avail + lastErr;
       const transactions = txs.filter(validTx).map(t => { const category = normalizeCategory(String(t.merchant), String(t.category || "")); const inc = ["Salary","Freelance & Side Income","Bonus","Refunds & Cashback","Family Support Received","Other Income"].includes(category); return { ...t, category, amount: inc ? Math.abs(Number(t.amount)) : Number(t.amount) }; });
       if (!transactions.length) {
-        return NextResponse.json({ error: `Could not read any amounts from that photo. Try a clearer, well-lit shot of the receipt.${lastErr ? " [" + String(lastErr).slice(0, 800) + "]" : ""}` }, { status: lastErr ? 502 : 422 });
+        return NextResponse.json({ error: `Could not read any amounts from that photo. Try a clearer, well-lit shot of the receipt.${lastErr ? " [" + String(lastErr).slice(0, 2200) + "]" : ""}` }, { status: lastErr ? 502 : 422 });
       }
       return NextResponse.json({ transactions, chunks: 1, failedChunks: 0 });
     }
