@@ -61,12 +61,15 @@ export default function WealthWallView({ goals, bills, budgets, budgetsNext, tra
   const addGoal = () => {
     const t = Number(gTarget), s = Number(gSaved || 0);
     if (!gName.trim() || !(t > 0)) return;
-    onGoals([...goals, { name: gName.trim(), target: t, saved: Math.max(0, s), emoji: gEmoji }]);
+    onGoals([...goals.map(g => ({ ...g, target: Number(g.target) || 0, saved: Number(g.saved) || 0 })), { name: gName.trim(), target: t, saved: Math.max(0, s), emoji: gEmoji }]);
     setGName(""); setGTarget(""); setGSaved(""); setShowNew(false);
   };
   const topUp = (i: number) => {
-    const v = Number(add[i]); if (!(v > 0)) return;
-    onGoals(goals.map((g, k) => k === i ? { ...g, saved: g.saved + v } : g)); setAdd({ ...add, [i]: "" });
+    const v = Math.round(Number(add[i]) * 100) / 100;
+    if (!(v > 0) || v > 10000000) return;
+    // Coerce: a saved value stored as text would otherwise concatenate instead of add.
+    onGoals(goals.map((g, k) => k === i ? { ...g, target: Number(g.target) || 0, saved: Math.round(((Number(g.saved) || 0) + v) * 100) / 100 } : g));
+    setAdd({ ...add, [i]: "" });
   };
   const addBill = () => {
     const a = Number(bAmount), d = Math.min(28, Math.max(1, Number(bDay) || 1));
