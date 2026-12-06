@@ -143,7 +143,7 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages, activeId]);
 
-  const startNewChat = () => { setActiveId(null); setMessages([]); setShowHistory(false); setRenameId(null); };
+  const startNewChat = () => { setRoast(false); setForced("AUTO"); setActiveId(null); setMessages([]); setShowHistory(false); setRenameId(null); };
 
   const ensureConvo = (firstText: string): string => {
     if (activeId) return activeId;
@@ -393,7 +393,7 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
 
       <div className="flex flex-wrap px-3 py-2.5 gap-2">
         {(["AUTO", "COACH", "ANALYST", "SCOUT", "SHEIKH", "ACCOUNTANT"] as const).map(k => (
-          <button key={k} onClick={() => setForced(k)} className={`chip flex items-center gap-1.5 px-3.5 py-2 text-[11px] font-semibold whitespace-nowrap ${forced === k && !roast ? "chip-active" : ""}`}>
+          <button key={k} onClick={() => { setRoast(false); setForced(k); }} className={`chip flex items-center gap-1.5 px-3.5 py-2 text-[11px] font-semibold whitespace-nowrap ${forced === k && !roast ? "chip-active" : ""}`}>
             {k === "AUTO" ? <Sparkles className="h-3.5 w-3.5" /> : (() => { const I = AGENT_ICON[k]; return <I className="h-3.5 w-3.5" />; })()}
             {k === "AUTO" ? "Auto" : AGENTS[k].name}
           </button>
