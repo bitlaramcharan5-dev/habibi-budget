@@ -7,8 +7,11 @@ import { encryptString, decryptString, isEncrypted, needsUpgrade, encryptionRead
 const KEY = "habibi_data";
 
 // Cloud store for goals, bills, budgets and chats. The JSON blob is encrypted
-// server-side with AES-256-GCM before it is written to the user's Supabase
-// profile, so the database only ever holds ciphertext.
+// server-side with AES-256-GCM and stored in the habibi_user_data table (one row
+// per user, service role only). It used to live in the login token's
+// user_metadata, which grew past the request header limit (HTTP 431). Old data
+// there is copied into the table on first read or write, verified, then removed
+// from the token. If the table is missing, the old location is used unchanged.
 function userClient(req: NextRequest) {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     global: { headers: { Authorization: req.headers.get("authorization") || "" } },
@@ -24,6 +27,47 @@ function adminClient() {
   });
 }
 
+const TABLE = "habibi_user_data";
+
+// Returns the sealed blob and where it came from. "table" = new store,
+// "meta" = legacy user_metadata, "none" = nothing saved yet, "notable" = table missing.
+async function loadSealed(user: any): Promise<{ raw: any; from: "table" | "meta" | "none" | "notable" }> {
+  const { data, error } = await adminClient().from(TABLE).select("data").eq("user_id", user.id).maybeSingle();
+  if (error) {
+    const missing = error.code === "42P01" || error.code === "PGRST205" || /does not exist|schema cache/i.test(error.message || "");
+    if (missing) return { raw: user.user_metadata?.[KEY] ?? null, from: "notable" };
+    throw new Error(error.message);
+  }
+  if (data?.data != null) return { raw: data.data, from: "table" };
+  const meta = user.user_metadata?.[KEY];
+  return meta != null ? { raw: meta, from: "meta" } : { raw: null, from: "none" };
+}
+
+// Writes the sealed blob to the table, reads it back and checks it decrypts to the
+// same plaintext, and only then clears the legacy copy in user_metadata.
+async function saveSealed(user: any, plain: string, from: string): Promise<void> {
+  const sealed = encryptString(plain);
+  const admin = adminClient();
+  if (from === "notable") {
+    const { error } = await admin.auth.admin.updateUserById(user.id, { user_metadata: { [KEY]: sealed } });
+    if (error) throw new Error(error.message);
+    return;
+  }
+  const { error } = await admin.from(TABLE).upsert({ user_id: user.id, data: sealed, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+  if (error) throw new Error(error.message);
+  const { data: back, error: e2 } = await admin.from(TABLE).select("data").eq("user_id", user.id).maybeSingle();
+  if (e2 || !back || decryptString(back.data) !== plain) throw new Error("Could not verify the saved data.");
+  if (user.user_metadata?.[KEY] != null) {
+    try { await admin.auth.admin.updateUserById(user.id, { user_metadata: { [KEY]: null } }); } catch {}
+  }
+}
+
+const parseRaw = (raw: any): any => {
+  if (raw == null) return {};
+  if (typeof raw === "string") return JSON.parse(decryptString(raw));
+  return raw; // legacy plaintext object
+};
+
 export async function GET(req: NextRequest) {
   try {
     if (!supabaseConfigured()) return NextResponse.json({ error: "Accounts are not enabled." }, { status: 503 });
@@ -35,22 +79,15 @@ export async function GET(req: NextRequest) {
 
     const { data: { user }, error } = await userClient(req).auth.getUser();
     if (error || !user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-    const raw = user.user_metadata?.[KEY];
+    const { raw, from } = await loadSealed(user);
     if (raw == null) return NextResponse.json({ data: {}, encrypted: false });
-    if (typeof raw === "string") {
-      try {
-        const plain = decryptString(raw);
-        // Upgrade legacy v1 (AES only) to the post-quantum hybrid v2 on first read.
-        if (needsUpgrade(raw)) {
-          try { await adminClient().auth.admin.updateUserById(user.id, { user_metadata: { [KEY]: encryptString(plain) } }); } catch {}
-        }
-        return NextResponse.json({ data: JSON.parse(plain), encrypted: isEncrypted(raw) });
-      } catch {
-        return NextResponse.json({ data: {}, encrypted: isEncrypted(raw) });
-      }
+    let data: any;
+    try { data = parseRaw(raw); } catch { return NextResponse.json({ data: {}, encrypted: isEncrypted(raw) }); }
+    // Move legacy or v2 data to the table / smaller v1 format. Failure never blocks the read.
+    if (from === "meta" || (from === "table" && needsUpgrade(raw)) || (from === "notable" && needsUpgrade(raw))) {
+      try { await saveSealed(user, JSON.stringify(data), from); } catch {}
     }
-    // Legacy plaintext object written before encryption shipped.
-    return NextResponse.json({ data: raw, encrypted: false });
+    return NextResponse.json({ data, encrypted: isEncrypted(raw) });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -73,18 +110,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Data is too large." }, { status: 413 });
     }
 
-    const client = userClient(req);
-    const { data: { user } } = await client.auth.getUser();
-    const raw = user?.user_metadata?.[KEY];
-    const targetId = user?.id || userId;
+    const { data: { user } } = await userClient(req).auth.getUser();
+    if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+    const { raw, from } = await loadSealed(user);
     let current: any = {};
-    if (typeof raw === "string") { try { current = JSON.parse(decryptString(raw)); } catch { current = {}; } }
-    else if (raw && typeof raw === "object") current = raw;
-
-    const merged = { ...current, ...patch };
-    const sealed = encryptString(JSON.stringify(merged));
-    const { error } = await adminClient().auth.admin.updateUserById(targetId, { user_metadata: { [KEY]: sealed } });
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    try { current = parseRaw(raw); } catch { current = {}; }
+    await saveSealed(user, JSON.stringify({ ...current, ...patch }), from);
     return NextResponse.json({ ok: true });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
