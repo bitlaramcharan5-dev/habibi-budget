@@ -95,15 +95,6 @@ export default function AuthView({ onDemo }: { onDemo: () => void }) {
           </>
         )}
 
-        {isSupabaseConfigured && (
-          <button
-            onClick={() => { demoStore.enableDemo(); onDemo(); }}
-            className="w-full btn-ghost py-3 rounded-full text-xs font-semibold"
-          >
-            or try demo mode first
-          </button>
-        )}
-
         {error && <p className="text-xs text-rose-500 text-center">{error}</p>}
       </div>
 
