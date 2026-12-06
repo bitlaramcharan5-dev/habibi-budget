@@ -48,6 +48,14 @@ const DEMO_BILLS = [
 type ActiveTab = "home" | "chat" | "ledger" | "goals" | "profile";
 const LEGACY_COLS = ["id", "full_name", "salary_aed", "tier", "rent_amount", "rent_cheques", "remittance_target", "lifestyle_area", "habibi_score", "payday_day", "loan_emi"];
 const EXTRA_KEY = "habibi_profile_extra";
+// Removes everything this app keeps on the device except the theme, so the next account starts clean.
+const wipeLocal = () => {
+  try {
+    const drop: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith("habibi_") && k !== "habibi_theme") drop.push(k); }
+    drop.forEach(k => localStorage.removeItem(k));
+  } catch {}
+};
 
 const cleanTx = (t: any, learned: Learned) => ({
   merchant: String(t.merchant), amount: Number(t.amount), date: String(t.date),
@@ -120,6 +128,12 @@ export default function Home_() {
     }
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { lastUid.current = null; if (demoStore.isDemo()) demoStore.clearDemo(); setNeedsAuth(true); setLoading(false); return; }
+    // A different account on the same browser must never see the previous user's local data.
+    try {
+      const owner = localStorage.getItem("habibi_owner");
+      if (owner && owner !== user.id) { wipeLocal(); extras.clearAll(); setBills([]); setGoals([]); setBudgets([]); setBudgetsNext([]); setInbox([]); setTransactions([]); }
+      localStorage.setItem("habibi_owner", user.id);
+    } catch {}
     lastUid.current = user.id; setNeedsAuth(false); setUserId(user.id); setEmail(user.email || null);
     // Goals, bills and budgets follow the account. Use the saved copy when there is one;
     // otherwise move what this device already holds up to the account (one-time migration).
@@ -274,7 +288,7 @@ export default function Home_() {
   const handleSignOut = async () => {
     if (isSupabaseConfigured) await supabase.auth.signOut();
     demoStore.clearDemo(); extras.clearAll();
-    try { ["habibi_chat", "habibi_cat_rules", EXTRA_KEY, "habibi_tour_seen", "habibi_insight"].forEach(k => localStorage.removeItem(k)); } catch {}
+    wipeLocal();
     setDemoMode(false); setProfile(null); setTransactions([]); setUserId(null); setEmail(null); setBills([]); setGoals([]); setInbox([]); setLastImport(null);
     setActiveTab("home"); setNeedsAuth(true);
   };
@@ -365,4 +379,4 @@ export default function Home_() {
       {showTour && <TourModal onClose={closeTour} />}
     </div>
   );
-}
+    }
