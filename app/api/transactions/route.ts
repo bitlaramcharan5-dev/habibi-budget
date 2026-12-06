@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { verifyUser, supabaseConfigured } from "@/lib/authCheck";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
-import { maybeEncrypt, decryptString, isEncrypted, encryptionReady } from "@/lib/crypto";
+import { maybeEncrypt, decryptString, isEncrypted, needsUpgrade, upgradeValue, encryptionReady } from "@/lib/crypto";
 
 // Transaction rows with merchant and category encrypted at rest (AES-256-GCM).
 // Amount and date stay as plain numbers/dates so ordering and maths keep working.
@@ -15,7 +15,7 @@ function userClient(req: NextRequest) {
   });
 }
 
-const seal = (v: any) => (typeof v === "string" ? maybeEncrypt(v) : v);
+const seal = (v: any) => (typeof v === "string" ? upgradeValue(maybeEncrypt(v)) : v);
 const open = (row: any) => row ? { ...row, merchant: typeof row.merchant === "string" ? decryptString(row.merchant) : row.merchant, category: typeof row.category === "string" ? decryptString(row.category) : row.category } : row;
 
 async function guard(req: NextRequest): Promise<{ userId: string } | NextResponse> {
@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
       let sealedCount = 0;
       for (const row of data || []) {
-        if (isEncrypted(row.merchant) && isEncrypted(row.category)) continue;
+        if (isEncrypted(row.merchant) && isEncrypted(row.category) && !needsUpgrade(row.merchant) && !needsUpgrade(row.category)) continue;
         await client.from("transactions").update({ merchant: seal(row.merchant), category: seal(row.category) }).eq("id", row.id).eq("user_id", g.userId);
         sealedCount++;
       }
