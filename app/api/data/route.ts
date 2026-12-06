@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { verifyUser, supabaseConfigured } from "@/lib/authCheck";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
-import { encryptString, decryptString, isEncrypted, encryptionReady } from "@/lib/crypto";
+import { encryptString, decryptString, isEncrypted, needsUpgrade, encryptionReady } from "@/lib/crypto";
 
 const KEY = "habibi_data";
 
@@ -39,7 +39,12 @@ export async function GET(req: NextRequest) {
     if (raw == null) return NextResponse.json({ data: {}, encrypted: false });
     if (typeof raw === "string") {
       try {
-        return NextResponse.json({ data: JSON.parse(decryptString(raw)), encrypted: isEncrypted(raw) });
+        const plain = decryptString(raw);
+        // Upgrade legacy v1 (AES only) to the post-quantum hybrid v2 on first read.
+        if (needsUpgrade(raw)) {
+          try { await adminClient().auth.admin.updateUserById(user.id, { user_metadata: { [KEY]: encryptString(plain) } }); } catch {}
+        }
+        return NextResponse.json({ data: JSON.parse(plain), encrypted: isEncrypted(raw) });
       } catch {
         return NextResponse.json({ data: {}, encrypted: isEncrypted(raw) });
       }
