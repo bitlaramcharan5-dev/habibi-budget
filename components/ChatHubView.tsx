@@ -262,7 +262,8 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
       let data: any = null, ok = false;
       for (let attempt = 0; attempt < 3 && !ok; attempt++) {
         try {
-          const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
+          const tok = (await supabase.auth.getSession()).data.session?.access_token || "";
+          const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json", ...(tok ? { Authorization: `Bearer ${tok}` } : {}) },
             body: JSON.stringify({ message: text, history, activeAgent: roast ? "SAVAGE_HABIBI" : forced, userProfile, transactions: transactions.slice(0, 300), bills, learned, goals: extras.goals(), chatMemory: buildChatMemory() }) });
           data = await res.json().catch(() => ({}));
           ok = res.ok && !!data.reply;
