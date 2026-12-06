@@ -3,7 +3,7 @@ import React from "react";
 
 import { useState, useEffect } from "react";
 import { AGENTS } from "@/lib/agents";
-import { LogOut, PlayCircle, Mail, Wallet, Home, Users, MapPin, Pencil, Bell, BellRing, Briefcase, GraduationCap, Rocket, ChevronDown, Palmtree, Flame, Timer, BarChart3, Compass, Crown, Scale, Trash2} from "lucide-react";
+import { LogOut, PlayCircle, Mail, Wallet, Home, Users, MapPin, Pencil, Bell, BellRing, Briefcase, GraduationCap, Rocket, ChevronDown, Palmtree, Flame, Timer, BarChart3, Compass, Crown, Scale, Trash2, ShieldCheck} from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
 const PERSONA_ICON: Record<string, React.ComponentType<any>> = { Salaried: Briefcase, Student: GraduationCap, Homemaker: Home, "Self-employed": Rocket };
@@ -174,6 +174,16 @@ export default function ProfileView({ profile, email, demoMode, onSignOut, onOpe
         </div>
       </div>
 
+      {!demoMode && (
+        <div className="card px-4 py-3.5 flex items-start gap-3">
+          <span className="w-9 h-9 rounded-full bg-brand-foam flex items-center justify-center shrink-0"><ShieldCheck className="h-4 w-4 text-brand-bright" strokeWidth={1.8} /></span>
+          <div>
+            <p className="font-display font-bold text-sm">Quantum-safe storage</p>
+            <p className="text-[12px] text-brand-muted leading-snug mt-0.5">Your saved goals, bills, budgets, chats and transactions are encrypted with AES-256 and ML-KEM-768 (a post-quantum standard), so they stay protected even against future quantum computers. Statement PDFs are never stored.</p>
+          </div>
+        </div>
+      )}
+
       <button onClick={onSignOut} className="w-full rounded-2xl py-3.5 border border-transparent text-[#0476D0] bg-[rgba(4,118,208,0.10)] flex items-center justify-center gap-2 font-bold text-sm hover:bg-[rgba(4,118,208,0.18)]">
         <LogOut className="h-4 w-4" /><span>{demoMode ? "Exit demo and clear data" : "Sign out"}</span>
       </button>
@@ -221,4 +231,3 @@ export default function ProfileView({ profile, email, demoMode, onSignOut, onOpe
     </div>
   );
 }
-
