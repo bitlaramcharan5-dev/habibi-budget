@@ -178,8 +178,8 @@ export default function ProfileView({ profile, email, demoMode, onSignOut, onOpe
         <div className="card px-4 py-3.5 flex items-start gap-3">
           <span className="w-9 h-9 rounded-full bg-brand-foam flex items-center justify-center shrink-0"><ShieldCheck className="h-4 w-4 text-brand-bright" strokeWidth={1.8} /></span>
           <div>
-            <p className="font-display font-bold text-sm">Quantum-safe storage</p>
-            <p className="text-[12px] text-brand-muted leading-snug mt-0.5">Your saved goals, bills, budgets, chats and transactions are encrypted with AES-256 and ML-KEM-768 (a post-quantum standard), so they stay protected even against future quantum computers. Statement PDFs are never stored.</p>
+            <p className="font-display font-bold text-sm">Encrypted storage</p>
+            <p className="text-[12px] text-brand-muted leading-snug mt-0.5">Your saved goals, bills, budgets, chats and transactions are encrypted with AES-256 before they are saved. Statement PDFs are never stored.</p>
           </div>
         </div>
       )}
