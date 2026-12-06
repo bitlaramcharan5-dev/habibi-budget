@@ -1,15 +1,10 @@
 // Server-side encryption for user data at rest.
 //
-// v2 (new writes): post-quantum hybrid. Every value gets its own fresh key:
-//   key = HKDF-SHA256( ML-KEM-768 shared secret || X25519 shared secret )
-// and the value is sealed with AES-256-GCM. An attacker needs to break BOTH
-// ML-KEM-768 (NIST FIPS 203) and X25519 to recover a key. The server keypairs
-// are derived from the DATA_ENCRYPTION_KEY env var (never sent to the browser).
-// Format: "v2:" + base64(kemCt[1088] | x25519EphPub[32] | iv[12] | tag[16] | ct)
-//
-// v1 (legacy): AES-256-GCM with a scrypt-derived key, "v1:" + base64(iv|tag|ct).
-// v1 values still decrypt and are upgraded to v2 on the next read or write.
-// Values with no prefix are plaintext and returned as-is.
+// New writes: AES-256-GCM with a scrypt-derived key, "v1:" + base64(iv|tag|ct).
+// Reads: still open "v2:" values (a short-lived post-quantum hybrid, ML-KEM-768 +
+// X25519 + AES-256-GCM) that were written on 6 Dec 2026, and re-seal them as v1
+// (smaller) on the next read or write. Values with no prefix are plaintext and
+// returned as-is.
 import { scryptSync, randomBytes, createCipheriv, createDecipheriv, createPrivateKey, createPublicKey, generateKeyPairSync, diffieHellman, hkdfSync } from "crypto";
 import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
 
@@ -25,7 +20,7 @@ function key(): Buffer {
   return scryptSync(process.env.DATA_ENCRYPTION_KEY!, "habibi-data-v1", 32);
 }
 
-function encryptV1(plain: string): string {
+export function encryptString(plain: string): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key(), iv);
   const ct = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
@@ -53,7 +48,7 @@ function derive(ssKem: Uint8Array, ssX: Buffer, ephPub: Buffer): Buffer {
   return Buffer.from(hkdfSync("sha256", Buffer.concat([Buffer.from(ssKem), ssX]), ephPub, "habibi-pqc-hybrid-v2", 32));
 }
 
-export function encryptString(plain: string): string {
+export function __encryptV2(plain: string): string {
   const k = keys();
   const { cipherText, sharedSecret } = ml_kem768.encapsulate(k.kemPub);
   const eph = generateKeyPairSync("x25519");
@@ -99,9 +94,9 @@ export function isEncrypted(stored: unknown): boolean {
   return typeof stored === "string" && (stored.startsWith(PREFIX) || stored.startsWith(PREFIX2));
 }
 
-// True for legacy v1 ciphertext that should be re-sealed as post-quantum v2.
+// True for v2 (post-quantum) ciphertext that should be re-sealed as the smaller v1.
 export function needsUpgrade(stored: unknown): boolean {
-  return typeof stored === "string" && stored.startsWith(PREFIX);
+  return typeof stored === "string" && stored.startsWith(PREFIX2);
 }
 
 // Encrypts only if the value is not already ciphertext (idempotent).
@@ -109,9 +104,9 @@ export function maybeEncrypt(plain: string): string {
   return isEncrypted(plain) ? plain : encryptString(plain);
 }
 
-// Re-seals v1 values as v2; leaves v2 and plaintext-free values alone.
+// Re-seals v2 values as v1; leaves v1 and plaintext values alone.
 export function upgradeValue(stored: string): string {
   return needsUpgrade(stored) ? encryptString(decryptString(stored)) : stored;
 }
 
-export const __v1 = (p: string) => encryptV1(p);
+export const __v1 = (p: string) => encryptString(p);
