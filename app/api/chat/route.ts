@@ -89,6 +89,26 @@ export async function POST(req: NextRequest) {
     // Fixed answers for safety, data and licence questions. The model never improvises these.
     if ((/\b(safe|secure|trust|trustworthy|legit|scam|private|privacy)\b/.test(m) && /\b(app|habibi|data|information|money|bank details|statement)\b/.test(m)) || /who (sees|can see|has access)|\bmy (data|personal information|bank (details|login|info|data))\b|share (my|the) data|\bsell\b[^.?]*\bdata|licen[cs]ed|licence (of|for) (the |this )?app|regulat|central bank|dfsa|bank partner|partnership with/.test(m)) return ret(SAFETY_REPLY);
     if (/vat/.test(m) && /grocer|supermarket|food/.test(m)) return NextResponse.json({ reply: `${hello}Most groceries in the UAE carry 5% VAT. A few things are zero-rated or exempt, so check the receipt. Education, not tax advice.`, agent: "ACCOUNTANT", chips: ["Where did my money go?", "Help me save more"] });
+    // General UAE tax and gratuity questions: fixed, hedged answers from the approved knowledge list.
+    const askVatRent = /\bvat\b/.test(m) && /\brent(al)?\b|\btenan|\blandlord/.test(m);
+    const askGratuity = /gratuity|end[- ]of[- ]service/.test(m);
+    if (askVatRent || askGratuity) {
+      const parts: string[] = [];
+      if (askVatRent) parts.push("Residential rent is exempt from VAT in the UAE, so you normally do not pay 5% VAT on a home rent. Commercial rent is different, and fees such as agent commission can carry VAT.");
+      if (askGratuity) parts.push("End of service gratuity (private sector, unlimited contract) is usually 21 days of basic salary for each of the first 5 years and 30 days for each year after, based on basic pay without allowances, capped at 2 years of total pay. Your employer pays it when you leave.");
+      return NextResponse.json({ reply: `${hello}${parts.join(" ")} Rules change, so check MOHRE, the FTA or your contract. Education, not financial advice.`, agent: "ACCOUNTANT", chips: ["Where did my money go?", "Help me save more"] });
+    }
+    // The user states their income and a saving target: use those numbers, not the saved profile.
+    const earnM = m.match(/\b(?:i (?:earn|make|get)|my (?:salary|income|pay) is|salary (?:of|is))\D{0,12}(\d[\d,]*(?:\.\d+)?)/);
+    const saveM = m.match(/\bsav(?:e|ing)\D{0,12}(\d[\d,]*(?:\.\d+)?)/);
+    if (earnM && saveM) {
+      const inc = Number(earnM[1].replace(/,/g, "")), sv = Number(saveM[1].replace(/,/g, ""));
+      if (inc > 0 && sv > 0 && sv < inc * 3) {
+        const pct = Math.round(sv / inc * 100);
+        const rentLine = r.hasRent ? ` Your rent is ${aed(r.monthly)} a month, so after rent about ${aed(Math.max(0, inc - r.monthly))} is left, and saving ${aed(sv)} would use ${Math.round(sv / Math.max(1, inc - r.monthly) * 100)}% of that.` : "";
+        return NextResponse.json({ reply: `${hello}On ${aed(inc)} a month, saving ${aed(sv)} is ${pct}% of your income${pct <= 20 ? ", which is a healthy rate" : ", which is ambitious, so start smaller if it feels tight"}.${rentLine} Move it to savings on payday so you do not have to decide later, then budget the rest. A fair first step: pick one flexible category (cafes, delivery, shopping) and trim it. Education, not financial advice.`, agent: "COACH", chips: ["Where did my money go?", "Help me save more"] });
+      }
+    }
     // Managing existing records is done in the Ledger, not by chat.
     if (/\b(delete|remove|undo|erase|edit|change|correct|fix)\b[^.?!]*\b(transaction|expense|entry|payment|amount|last|that|it)\b|^\s*undo\b/.test(m) && !/\b(add|log|record)\b/.test(m)) return ret("I cannot edit or delete from chat yet. Open the Ledger tab, tap the transaction and use Edit or the bin icon. Nothing changes until you do.", { chips: ["Where did my money go?"] });
     if (/\b(show|list|see)\b[^.?!]*\b(my )?(transactions|expenses|spending history|ledger)\b|\blast (few )?(transactions|expenses)\b/.test(m)) {
