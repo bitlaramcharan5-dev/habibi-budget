@@ -49,6 +49,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
   const [loading, setLoading] = useState(false);
   const [stage, setStage] = useState("");
   const [error, setError] = useState("");
+  const [mError, setMError] = useState("");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "review" | "income">("all");
   const [month, setMonth] = useState<string>("all");
@@ -318,7 +319,10 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
 
   const saveManual = () => {
     const amt = Math.abs(Number(mAmount));
-    if (!mMerchant.trim() || !(amt > 0) || amt > 10000000 || !mDate) { setError("Enter an amount above zero and below 10,000,000."); return; }
+    if (!mMerchant.trim()) { setMError("Enter a merchant name."); return; }
+    if (!(amt > 0) || amt > 10000000) { setMError("Enter an amount above zero and below 10,000,000."); return; }
+    if (!mDate) { setMError("Pick a date."); return; }
+    setMError("");
     const cat = mCategory || normalizeCategory(mMerchant.trim(), "");
     const signed = mKind === "income" ? amt : -amt;
     const tx = { merchant: mMerchant.trim(), amount: signed, category: mKind === "income" && cat === "Uncategorized" ? "Other Income" : cat, date: mDate };
@@ -387,7 +391,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
 
       {/* Import */}
       <div className="card p-4 space-y-3">
-        <div className="flex items-center gap-2 text-sm font-bold"><FileText className="h-4 w-4 text-brand-mid" />Import a statement<span className="ml-auto text-[9px] font-normal text-brand-muted" data-testid="build-stamp">Build {BUILD}{BUILT ? " · " + new Date(BUILT).toLocaleString("en-GB", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) + " IST" : ""}</span></div>
+        <div className="flex items-center gap-2 text-sm font-bold"><FileText className="h-4 w-4 text-brand-mid" />Import a statement</div>
         <div className="relative rounded-2xl border-2 border-dashed border-[#D1D1D6] bg-brand-mist p-6 text-center hover:bg-brand-foam/60 transition cursor-pointer">
           <input type="file" accept=".pdf,application/pdf,.csv,text/csv,.xlsx,.xls,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.txt,text/plain,image/*" onChange={handleFileChange} onClick={armPickerWatch} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Choose statement file" data-testid="file-input" />
           <div className="mx-auto w-11 h-11 rounded-2xl bg-brand-foam flex items-center justify-center mb-2"><Upload className="h-5 w-5 text-brand-mid" /></div>
@@ -448,7 +452,6 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
                   </div>
                   <div className="text-right shrink-0">
                     <p className={`text-[13px] font-bold ${inc ? "text-[#30D158]" : ""}`}>{inc ? "+" : "-"}{aed(Math.abs(Number(t.amount)))}</p>
-                    {!inc && (() => { const d = catDelta[t.category || "Uncategorized"] || 0; if (!d) return null; const up = d > 0; return <p className={`text-[10px] font-semibold mt-0.5 ${up ? "text-[#0476D0]" : "text-[#30D158]"}`}>{up ? "+" : ""}{Math.round(d)}%</p>; })()}
                     <div className="flex justify-end gap-2.5 mt-0.5">
                       <button onClick={() => startEdit(i)} className="text-brand-muted hover:text-brand-mid" aria-label="Edit"><Pencil className="h-3.5 w-3.5" /></button>
                       <button onClick={() => onDelete(i)} className="text-brand-muted hover:text-brand-coral" aria-label="Delete"><Trash2 className="h-3.5 w-3.5" /></button>
@@ -463,7 +466,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
       {transactions.length === 0 && <EmptyState icon={<Palmtree className="h-8 w-8" strokeWidth={1.5} />} title="No transactions yet" body="Import a statement above, paste a bank SMS, or add one by hand. Habibi sorts everything for you." />}
 
       {showAdd && (
-        <Sheet title={editIndex !== null ? "Edit transaction" : "Add a transaction"} onClose={() => { setShowAdd(false); setEditIndex(null); }}>
+        <Sheet title={editIndex !== null ? "Edit transaction" : "Add a transaction"} onClose={() => { setShowAdd(false); setEditIndex(null); setMError(""); }}>
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2">
               {(["spend", "income"] as const).map(k => <button key={k} onClick={() => setMKind(k)} className={`chip py-2.5 text-xs font-bold ${mKind === k ? "chip-active" : ""}`}>{k === "spend" ? "Money out" : "Money in"}</button>)}
@@ -477,6 +480,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
               <CategorySelect value={mCategory || normalizeCategory(mMerchant, "")} onChange={setMCategory} className="w-full input-soft rounded-2xl px-4 py-3 text-sm" />
               <p className="text-[10px] text-brand-muted mt-1 px-1">We guess from the merchant name. Change it any time and Habibi remembers.</p>
             </div>
+            {mError && <p role="alert" className="text-xs font-semibold text-[#c0392b] px-1">{mError}</p>}
             <button onClick={saveManual} className="w-full btn-primary py-3.5 rounded-full text-sm font-bold">{editIndex !== null ? "Save changes" : "Add transaction"}</button>
           </div>
         </Sheet>
@@ -502,4 +506,3 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
     </div>
   );
 }
-
