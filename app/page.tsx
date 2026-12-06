@@ -115,11 +115,11 @@ export default function Home_() {
     loadExtras();
     const loadDemo = () => { setDemoMode(true); setProfile(demoStore.loadProfile()); setTransactions(demoStore.loadTransactions()); };
     if (!isSupabaseConfigured) {
-      if (demoStore.isDemo()) loadDemo(); else setNeedsAuth(true);
+      if (demoStore.isDemo()) demoStore.clearDemo(); setNeedsAuth(true);
       setLoading(false); return;
     }
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { lastUid.current = null; if (demoStore.isDemo()) loadDemo(); else setNeedsAuth(true); setLoading(false); return; }
+    if (!user) { lastUid.current = null; if (demoStore.isDemo()) demoStore.clearDemo(); setNeedsAuth(true); setLoading(false); return; }
     lastUid.current = user.id; setNeedsAuth(false); setUserId(user.id); setEmail(user.email || null);
     // Goals, bills and budgets follow the account. Use the saved copy when there is one;
     // otherwise move what this device already holds up to the account (one-time migration).
@@ -366,4 +366,3 @@ export default function Home_() {
     </div>
   );
 }
-
