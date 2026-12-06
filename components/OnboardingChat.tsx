@@ -17,7 +17,7 @@ function buildSteps(a: Answers): Step[] {
   const p = personaInfo({ persona: a.persona as Persona, household_size: a.household_size });
   const first = (a.full_name || "").split(" ")[0];
   const steps: Step[] = [
-    { key: "welcome", kind: "welcome", title: "Welcome to Habibi Budget", sub: "Your money friend for life in the UAE. Six quick questions and your plan is ready." },
+    { key: "welcome", kind: "welcome", title: "Welcome to Habibi Budget", sub: "Your money friend for life in the UAE. A few quick questions and your plan is ready." },
     { key: "full_name", kind: "text", title: "What should we call you?", sub: "Just a first name is perfect.", placeholder: "Your name" },
     { key: "gender", kind: "cards", title: `Nice to meet you${first ? ", " + first : ""}!`, sub: "How should we talk to you?", options: [{ value: "female", label: "Female", icon: "user" }, { value: "male", label: "Male", icon: "user" }, { value: "other", label: "Prefer not to say", icon: "users" }] },
     { key: "persona", kind: "cards", title: "What describes you best?", sub: "We shape your plan, tips and tone around this.", options: [
@@ -44,6 +44,7 @@ export default function OnboardingChat({ onComplete }: { onComplete: (profile: a
   const [a, setA] = useState<Answers>({});
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
+  const [tried, setTried] = useState(false);
   const steps = useMemo(() => buildSteps(a), [a]);
   const step = steps[Math.min(i, steps.length - 1)];
   const info = personaInfo({ persona: a.persona, household_size: a.household_size });
@@ -61,7 +62,8 @@ export default function OnboardingChat({ onComplete }: { onComplete: (profile: a
     setI(n => n + 1);
   };
   const submitInput = () => {
-    if (!valid()) return;
+    if (!valid()) { setTried(true); return; }
+    setTried(false);
     if (step.kind === "number") advance({ [step.key]: Number(text) });
     else if (step.kind === "date") advance({ [step.key]: text || undefined });
     else advance({ [step.key]: text.trim() });
@@ -94,7 +96,7 @@ export default function OnboardingChat({ onComplete }: { onComplete: (profile: a
         <div className="space-y-3 fade-up">
           <div className="flex items-center justify-between">
             <button onClick={back} className="w-9 h-9 rounded-full btn-ghost flex items-center justify-center" aria-label="Back"><ArrowLeft className="h-4 w-4" /></button>
-            <span className="text-[11px] font-semibold text-brand-muted tracking-wide">Step {Math.min(i, total)} of {total}</span>
+            <span className="text-[11px] font-semibold text-brand-muted tracking-wide">Step {Math.min(i, total)}</span>
             <span className="w-9" />
           </div>
           <div className="h-1.5 rounded-full bg-[var(--track)] overflow-hidden"><div className="h-1.5 rounded-full bg-brand-bright transition-all duration-500" style={{ width: `${pct}%` }} /></div>
@@ -133,14 +135,15 @@ export default function OnboardingChat({ onComplete }: { onComplete: (profile: a
               <div className="space-y-3">
                 <div className="relative">
                   <input autoFocus type={step.kind === "number" ? "number" : step.kind === "date" ? "date" : "text"} inputMode={step.kind === "number" ? "decimal" : undefined}
-                    value={text} placeholder={step.placeholder} onChange={e => setText(e.target.value)} onKeyDown={e => e.key === "Enter" && submitInput()}
+                    value={text} placeholder={step.placeholder} onChange={e => { setText(e.target.value); setTried(false); }} onKeyDown={e => e.key === "Enter" && submitInput()}
                     className="w-full input-soft rounded-2xl px-5 py-4 text-lg font-semibold pr-24" />
                   {step.suffix && <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[11px] font-bold text-brand-muted">{step.suffix}</span>}
                 </div>
                 {step.key === "lifestyle_area" && (
                   <div className="flex flex-wrap gap-2">{AREAS.map(x => <button key={x} onClick={() => setText(x)} className="chip px-3 py-1.5 text-xs font-semibold">{x}</button>)}</div>
                 )}
-                <button onClick={submitInput} disabled={!valid()} className="w-full btn-primary rounded-2xl py-4 text-sm font-bold flex items-center justify-center gap-2">
+                {tried && !valid() && <p role="alert" className="text-xs font-semibold text-[#c0392b]">{step.kind === "text" ? "Please type an answer to continue." : step.kind === "number" ? (text.trim() !== "" && Number(text) < 0 ? "Please enter 0 or a positive amount." : "Please enter an amount in AED (0 if none).") : "Please pick a date, or skip."}</p>}
+                <button onClick={submitInput} className="w-full btn-primary rounded-2xl py-4 text-sm font-bold flex items-center justify-center gap-2">
                   {step.optional && !text ? "Skip for now" : "Continue"} <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
@@ -176,4 +179,3 @@ export default function OnboardingChat({ onComplete }: { onComplete: (profile: a
 function Row({ k, v }: { k: string; v: string }) {
   return <div className="flex justify-between gap-4"><span className="text-brand-muted">{k}</span><span className="font-bold text-right">{v}</span></div>;
 }
-
