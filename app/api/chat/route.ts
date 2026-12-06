@@ -1,3 +1,5 @@
+import { verifyUser, supabaseConfigured } from "@/lib/authCheck";
+import { rateLimit } from "@/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { groqCreate, hasGroqKey } from "@/lib/groqPool";
 import { AGENTS, STYLE_RULES, pickAgent } from "@/lib/agents";
@@ -60,6 +62,13 @@ function chipsFor(intent: string, facts: { hasRent: boolean; hasData: boolean },
 const QUESTION_RE = /^\s*(how|what|when|where|why|which|can|could|should|is|are|do|does|will|tell me|explain)\b/;
 export async function POST(req: NextRequest) {
   try {
+    // Signed-in users only, so strangers cannot spend the free AI quota.
+    if (supabaseConfigured()) {
+      const uid = await verifyUser(req);
+      if (!uid) return NextResponse.json({ error: "Sign in to chat." }, { status: 401 });
+      const rl = rateLimit("chat:" + uid, 40, 60 * 1000);
+      if (!rl.allowed) return NextResponse.json({ error: "Too many messages. Wait a minute and try again." }, { status: 429 });
+    }
     const body = await req.json();
     const message: string = String(body.message || "").slice(0, 1000);
     const history: { role: string; content: string }[] = Array.isArray(body.history) ? body.history.slice(-10) : [];
@@ -91,11 +100,13 @@ export async function POST(req: NextRequest) {
     if (/vat/.test(m) && /grocer|supermarket|food/.test(m)) return NextResponse.json({ reply: `${hello}Most groceries in the UAE carry 5% VAT. A few things are zero-rated or exempt, so check the receipt. Education, not tax advice.`, agent: "ACCOUNTANT", chips: ["Where did my money go?", "Help me save more"] });
     // General UAE tax and gratuity questions: fixed, hedged answers from the approved knowledge list.
     const askVatRent = /\bvat\b/.test(m) && /\brent(al)?\b|\btenan|\blandlord/.test(m);
-    const askGratuity = /gratuity|end[- ]of[- ]service/.test(m);
-    if (askVatRent || askGratuity) {
+    const askTip = /\btip(s|ping|ped)?\b|restaurant|waiter|waitress|service charge|caf[eé]|dining/.test(m) && /gratuity|tip/.test(m);
+    const askEos = /end[- ]of[- ]service|\beosb?\b|\bresign|\bnotice period|\bcontract\b|employer/.test(m) || (/gratuity/.test(m) && !askTip);
+    if (askVatRent || askTip || askEos) {
       const parts: string[] = [];
       if (askVatRent) parts.push("Residential rent is exempt from VAT in the UAE, so you normally do not pay 5% VAT on a home rent. Commercial rent is different, and fees such as agent commission can carry VAT.");
-      if (askGratuity) parts.push("End of service gratuity (private sector, unlimited contract) is usually 21 days of basic salary for each of the first 5 years and 30 days for each year after, based on basic pay without allowances, capped at 2 years of total pay. Your employer pays it when you leave.");
+      if (askTip) parts.push("Tipping at UAE restaurants is not mandatory by law. Many places add a service charge to the bill (check the bill), and then an extra tip is optional. If there is no service charge, a small tip for good service is a kind extra, not an obligation.");
+      if (askEos) parts.push((askTip ? "If you meant the employee end of service gratuity: " : "") + "End of service gratuity (private sector, unlimited contract) is usually 21 days of basic salary for each of the first 5 years and 30 days for each year after, based on basic pay without allowances, capped at 2 years of total pay. Your employer pays it when you leave.");
       return NextResponse.json({ reply: `${hello}${parts.join(" ")} Rules change, so check MOHRE, the FTA or your contract. Education, not financial advice.`, agent: "ACCOUNTANT", chips: ["Where did my money go?", "Help me save more"] });
     }
     // The user states their income and a saving target: use those numbers, not the saved profile.
