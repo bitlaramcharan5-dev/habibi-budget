@@ -40,7 +40,7 @@ async function loadSealed(user: any): Promise<{ raw: any; from: "table" | "meta"
   }
   if (data?.data != null) return { raw: data.data, from: "table" };
   const meta = user.user_metadata?.[KEY];
-  return meta != null ? { raw: meta, from: "meta" } : { raw: null, from: "none" };
+  return meta != null && meta !== "" ? { raw: meta, from: "meta" } : { raw: null, from: "none" };
 }
 
 // Writes the sealed blob to the table, reads it back and checks it decrypts to the
@@ -57,9 +57,14 @@ async function saveSealed(user: any, plain: string, from: string): Promise<void>
   if (error) throw new Error(error.message);
   const { data: back, error: e2 } = await admin.from(TABLE).select("data").eq("user_id", user.id).maybeSingle();
   if (e2 || !back || decryptString(back.data) !== plain) throw new Error("Could not verify the saved data.");
-  if (user.user_metadata?.[KEY] != null) {
-    try { await admin.auth.admin.updateUserById(user.id, { user_metadata: { [KEY]: null } }); } catch {}
-  }
+  await clearMeta(user);
+}
+
+// Empties the legacy copy in the login token (an empty string, because null does not remove the key).
+async function clearMeta(user: any): Promise<void> {
+  const v = user.user_metadata?.[KEY];
+  if (v == null || v === "") return;
+  try { await adminClient().auth.admin.updateUserById(user.id, { user_metadata: { [KEY]: "" } }); } catch {}
 }
 
 const parseRaw = (raw: any): any => {
@@ -86,6 +91,9 @@ export async function GET(req: NextRequest) {
     // Move legacy or v2 data to the table / smaller v1 format. Failure never blocks the read.
     if (from === "meta" || (from === "table" && needsUpgrade(raw)) || (from === "notable" && needsUpgrade(raw))) {
       try { await saveSealed(user, JSON.stringify(data), from); } catch {}
+    } else if (from === "table") {
+      // Data is already in the table (verified when it was written): drop any leftover token copy.
+      await clearMeta(user);
     }
     return NextResponse.json({ data, encrypted: isEncrypted(raw) });
   } catch (error: any) {
