@@ -12,6 +12,7 @@ import { CATEGORY_COLOR } from "@/lib/categories";
 import { extras, ChatConvo } from "@/lib/extras";
 import { writeCloud } from "@/lib/cloud";
 import Mascot from "./Mascot";
+import { StreamText, Thinking, SuccessCheck, toast } from "./ui";
 import AgentsTour from "./AgentsTour";
 
 interface ChartData { type: "pie"; title: string; data: { label: string; value: number; color: string }[] }
@@ -78,6 +79,7 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [slow, setSlow] = useState(false);
+  const [freshId, setFreshId] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const info = personaInfo(userProfile);
 
@@ -124,6 +126,7 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
       if (list.length) {
         const latest = list[0];
         setActiveId(latest.id);
+        setFreshId(null);
         setMessages(latest.messages.map(m => ({ ...m, id: uid(), agent: m.agent as AgentKey | undefined })));
       }
     })();
@@ -158,6 +161,7 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
     const c = convos.find(x => x.id === id);
     if (!c) return;
     setActiveId(id);
+    setFreshId(null);
     setMessages(c.messages.map(m => ({ ...m, id: uid(), agent: m.agent as AgentKey | undefined })));
     setShowHistory(false); setRenameId(null);
   };
@@ -174,6 +178,8 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
   };
 
   const aed0 = (n: number) => `AED ${Math.round(Math.abs(n)).toLocaleString()}`;
+  // Append AI messages and stream only the first fresh one; history opens still.
+  const pushAi = (...msgs: ChatMessage[]) => { if (msgs.length) setFreshId(msgs[0].id); setMessages(prev => [...prev, ...msgs]); };
 
   // Chart/table answers computed locally (used offline in demo; live answers come from the server).
   const computePie = (): ChartData | null => {
@@ -236,12 +242,12 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
           const chart = computePie();
           const total = chart ? chart.data.reduce((s, d) => s + d.value, 0) : 0;
           const top = chart?.data[0];
-          setMessages(prev => [...prev, { id: uid(), sender: "ai", agent: "ANALYST", chart: chart || undefined, text: chart ? `Here is where your ${aed0(total)} went this month. ${top ? `${top.label} is the biggest slice at ${aed0(top.value)}.` : ""}` : "There is no spending recorded this month yet, so there is nothing to chart." }]);
+          pushAi({ id: uid(), sender: "ai", agent: "ANALYST", chart: chart || undefined, text: chart ? `Here is where your ${aed0(total)} went this month. ${top ? `${top.label} is the biggest slice at ${aed0(top.value)}.` : ""}` : "There is no spending recorded this month yet, so there is nothing to chart." });
           return;
         }
         if (ci === "txtable") {
           const table = computeTable();
-          setMessages(prev => [...prev, { id: uid(), sender: "ai", agent: "ANALYST", table: table || undefined, text: table ? `Your ${table.rows.length} most recent transactions.` : "There are no transactions yet, so there is nothing to list." }]);
+          pushAi({ id: uid(), sender: "ai", agent: "ANALYST", table: table || undefined, text: table ? `Your ${table.rows.length} most recent transactions.` : "There are no transactions yet, so there is nothing to list." });
           return;
         }
         const pr = parseProposal(text);
@@ -250,11 +256,11 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
           const made: ChatMessage[] = list.length
             ? list.map((p, i) => ({ id: uid(), sender: "ai" as const, text: i === 0 ? "Nothing is saved yet. Check the details below and tap Confirm to add it." : "", proposal: p, pstatus: "pending" as const }))
             : [{ id: uid(), sender: "ai" as const, text: pr.problem || "Tell me the amount and the merchant." }];
-          setMessages(prev => [...prev, ...made]);
+          pushAi(...made);
           return;
         }
         const ai: ChatMessage = { id: uid(), sender: "ai", agent: roast ? "SAVAGE_HABIBI" : undefined, text: demoReply(text, roast) };
-        setMessages(prev => [...prev, ai]);
+        pushAi(ai);
         if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(40);
         return;
       }
@@ -275,10 +281,10 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
         const extra: ProposedTx[] = Array.isArray(data.proposals) ? data.proposals.slice(1) : [];
         const ai: ChatMessage = { id: uid(), sender: "ai", agent: data.agent, text: data.reply, chips: data.chips, proposal: data.proposal || undefined, pstatus: data.proposal ? "pending" : undefined, chart: data.chart || undefined, table: data.table || undefined };
         const more: ChatMessage[] = extra.map(p => ({ id: uid(), sender: "ai" as const, text: "", proposal: p, pstatus: "pending" as const }));
-        setMessages(prev => [...prev, ai, ...more]);
+        pushAi(ai, ...more);
         if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(40);
       } else {
-        setMessages(prev => [...prev, { id: uid(), sender: "ai", text: "I could not get an answer just now. The server may be waking up.", failed: true }]);
+        pushAi({ id: uid(), sender: "ai", text: "I could not get an answer just now. The server may be waking up.", failed: true });
       }
     } finally { clearTimeout(t); setLoading(false); setSlow(false); }
   };
@@ -312,8 +318,8 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
       else if (onAdd) { await onAdd({ merchant: p.merchant, amount: p.amount, category: p.category, date: p.date }); done = `Added ${p.merchant}, ${aed2(p.amount)}, to your ledger.`; }
     } catch (e) { done = ""; }
     if (!done) { setMessages(prev => prev.map(m => m.id === id ? { ...m, pstatus: "pending" } : m)); return; }
-    const ai: ChatMessage = { id: uid(), sender: "ai", text: done };
-    setMessages(prev => [...prev, ai]);
+    toast(p.kind === "goal" ? "Goal added" : p.kind === "bill" ? "Reminder set" : "Added to your ledger");
+    pushAi({ id: uid(), sender: "ai", text: done });
   };
   const cancelProposal = (id: string) => setMessages(prev => prev.map(m => m.id === id ? { ...m, pstatus: "cancelled" } : m));
 
@@ -372,7 +378,7 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
       {showHistory && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-label="Chat history">
           <div className="absolute inset-0 bg-black/40" onClick={() => setShowHistory(false)} />
-          <div className="absolute left-0 top-0 bottom-0 w-[280px] bg-[var(--card)] border-r border-brand-line p-3 shadow-xl">
+          <div className="absolute left-0 top-0 bottom-0 w-[280px] bg-[var(--card)] border-r border-brand-line p-3 shadow-xl t-drawer-in">
             <div className="flex items-center justify-between px-1 pb-2">
               <p className="font-display font-extrabold text-sm flex items-center gap-1.5"><MessageSquare className="h-4 w-4 text-brand-bright" />Chats</p>
               <button onClick={() => setShowHistory(false)} aria-label="Close history" className="w-9 h-9 rounded-full btn-ghost flex items-center justify-center"><XIcon className="h-4 w-4" /></button>
@@ -426,7 +432,7 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
           <div key={m.id} className={`flex items-end gap-2 fade-up ${m.sender === "user" ? "flex-row-reverse" : ""}`}>
             {m.sender === "ai" && <div className="shrink-0"><Mascot size={28} /></div>}
             <div className={(m.proposal || m.chart || m.table) ? "w-[85%] max-w-[24rem]" : "max-w-[82%]"}>
-              {m.text && <div className={`px-4 py-3 rounded-3xl text-sm leading-relaxed whitespace-pre-wrap ${m.sender === "user" ? "bg-brand-bright text-white rounded-br-lg font-medium" : roast ? "bg-[var(--card)] border border-[rgba(4,118,208,0.45)] rounded-bl-lg" : "card rounded-bl-lg"}`}>{m.text}</div>}
+              {m.text && <div className={`px-4 py-3 rounded-3xl text-sm leading-relaxed whitespace-pre-wrap ${m.sender === "user" ? "bg-brand-bright text-white rounded-br-lg font-medium" : roast ? "bg-[var(--card)] border border-[rgba(4,118,208,0.45)] rounded-bl-lg" : "card rounded-bl-lg"}`}>{m.sender === "ai" && m.id === freshId && !m.failed ? <StreamText text={m.text} /> : m.text}</div>}
               {m.proposal && (
                 <div className="card rounded-2xl mt-2 p-4 space-y-3 w-full" data-testid="confirm-card">
                   <p className="text-[10px] uppercase tracking-wide text-brand-muted font-semibold">{m.proposal.kind === "income" ? "Proposed income" : m.proposal.kind === "goal" ? "Proposed goal" : m.proposal.kind === "bill" ? "Proposed reminder" : "Proposed expense"}</p>
@@ -438,7 +444,9 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
                       <button onClick={() => confirmProposal(m.id)} className="btn-primary flex-1 rounded-full py-2.5 text-xs font-bold flex items-center justify-center gap-1.5"><Check className="h-3.5 w-3.5" />Confirm</button>
                       <button onClick={() => cancelProposal(m.id)} className="chip flex-1 py-2.5 text-xs font-bold flex items-center justify-center gap-1.5"><XIcon className="h-3.5 w-3.5" />Cancel</button>
                     </div>
-                  ) : <p className="text-[11px] font-semibold text-brand-muted">{m.pstatus === "added" ? (m.proposal.kind === "goal" ? "Added to your goals" : m.proposal.kind === "bill" ? "Reminder set" : "Added to your ledger") : "Cancelled, nothing saved"}</p>}
+                  ) : m.pstatus === "added" ? (
+                    <p className="text-[11px] font-semibold text-brand-mid flex items-center gap-1.5"><SuccessCheck size={14} />{m.proposal.kind === "goal" ? "Added to your goals" : m.proposal.kind === "bill" ? "Reminder set" : "Added to your ledger"}</p>
+                  ) : <p className="text-[11px] font-semibold text-brand-muted">Cancelled, nothing saved</p>}
                 </div>
               )}
               {m.chart && <PieCard chart={m.chart} />}
@@ -452,7 +460,15 @@ export default function ChatHubView({ userProfile, transactions, bills, learned,
           <div className="flex items-end gap-2">
             <div className="shrink-0"><Mascot size={28} /></div>
             <div>
-              <div className="card px-4 py-3.5 rounded-3xl rounded-bl-lg flex gap-1.5"><span className="typing-dot w-1.5 h-1.5 rounded-full bg-brand-muted" /><span className="typing-dot w-1.5 h-1.5 rounded-full bg-brand-muted" /><span className="typing-dot w-1.5 h-1.5 rounded-full bg-brand-muted" /></div>
+              <div className="card px-4 py-3 rounded-3xl rounded-bl-lg">
+                <Thinking className="text-[12px] font-semibold" states={slow
+                  ? ["Waking the server up", "Almost there", "Still with you"]
+                  : roast
+                    ? ["Savage Habibi is loading the roast", "Sharpening the knives", "Reading your spending out loud"]
+                    : forced !== "AUTO"
+                      ? [`${AGENTS[forced].name} is thinking`, "Crunching your numbers", "Checking your budgets"]
+                      : ["Habibi is thinking", "Crunching your numbers", "Checking your budgets"]} />
+              </div>
               {slow && <p className="text-[10px] text-brand-muted mt-1 ml-2">Waking the server up, this can take a few seconds</p>}
             </div>
           </div>
