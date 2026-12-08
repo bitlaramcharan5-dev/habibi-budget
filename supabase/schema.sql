@@ -22,8 +22,13 @@ CREATE TABLE public.transactions (
   amount NUMERIC NOT NULL,
   category TEXT NOT NULL,
   date DATE NOT NULL,
+  client_id TEXT, -- client-generated key so a retried save never inserts twice
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+-- One row per (user, client_id): a retry of the same save is a no-op, not a duplicate.
+CREATE UNIQUE INDEX transactions_user_client_id_key
+  ON public.transactions (user_id, client_id) WHERE client_id IS NOT NULL;
 
 -- Active Saving Goal Challenges
 CREATE TABLE public.goals (
@@ -35,3 +40,19 @@ CREATE TABLE public.goals (
   deadline DATE,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+-- Row-level security. The browser talks to Supabase directly with the anon key,
+-- so these policies are what stop one signed-in user from reading or changing
+-- another user's rows. Every row is private to its owner.
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.goals ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "profiles_owner" ON public.profiles
+  FOR ALL USING (auth.uid() = id) WITH CHECK (auth.uid() = id);
+
+CREATE POLICY "transactions_owner" ON public.transactions
+  FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "goals_owner" ON public.goals
+  FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
