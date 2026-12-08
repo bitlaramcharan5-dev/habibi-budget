@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Upload, Lock, ClipboardPaste, Plus, Trash2, Pencil, Search, FileText, CheckCircle2, AlertCircle, Sparkles, Palmtree} from "lucide-react";
 import MerchantAvatar from "./MerchantAvatar";
 import { CATEGORY_DEFS, CATEGORY_COLOR, CATEGORY_GROUP, normalizeCategory, isIncome, aed } from "@/lib/finance";
-import { Sheet, EmptyState } from "@/components/ui";
+import { Sheet, EmptyState, Thinking, SuccessCheck, toast } from "@/components/ui";
 import { maskSensitive } from "@/lib/mask";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 
@@ -326,7 +326,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
     const cat = mCategory || normalizeCategory(mMerchant.trim(), "");
     const signed = mKind === "income" ? amt : -amt;
     const tx = { merchant: mMerchant.trim(), amount: signed, category: mKind === "income" && cat === "Uncategorized" ? "Other Income" : cat, date: mDate };
-    if (editIndex !== null) { onEdit(editIndex, tx); setEditIndex(null); } else onAdd(tx);
+    if (editIndex !== null) { onEdit(editIndex, tx); setEditIndex(null); toast("Transaction updated"); } else { onAdd(tx); toast("Transaction added"); }
     setMMerchant(""); setMAmount(""); setMCategory(""); setShowAdd(false);
   };
 
@@ -383,7 +383,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
         <div className="card-tint p-4 flex items-start gap-3 scale-in">
           <CheckCircle2 className="h-5 w-5 text-brand-mid shrink-0 mt-0.5" />
           <div className="text-xs leading-relaxed">
-            <p className="font-bold text-sm">Imported {lastImport.added} transaction{lastImport.added === 1 ? "" : "s"}</p>
+            <p className="font-bold text-sm flex items-center gap-1.5"><SuccessCheck size={15} className="text-brand-mid" />Imported {lastImport.added} transaction{lastImport.added === 1 ? "" : "s"}</p>
             <p className="text-brand-muted">Spending {aed(lastImport.spend)}, money in {aed(lastImport.income)}.{lastImport.skipped ? ` ${lastImport.skipped} duplicate${lastImport.skipped === 1 ? "" : "s"} skipped.` : ""}{lastImport.review ? ` ${lastImport.review} to review.` : " Everything sorted."}</p>
           </div>
         </div>
@@ -416,7 +416,12 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
             {loading ? <><span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />{stage || "Working"}</> : <><CheckCircle2 className="h-4 w-4" />Sort my transactions</>}
           </button>
         )}
-        {loading && <div className="space-y-2"><div className="skeleton h-10" /><div className="skeleton h-10 w-4/5" /></div>}
+        {loading && (
+          <div className="space-y-2">
+            <div className="card-tint px-4 py-3"><Thinking className="text-[12px] font-semibold" text={stage || "Working on it"} /></div>
+            <div className="skeleton h-10" /><div className="skeleton h-10 w-4/5" />
+          </div>
+        )}
       </div>
 
       {/* List */}
@@ -454,7 +459,7 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
                     <p className={`text-[13px] font-bold ${inc ? "text-[#30D158]" : ""}`}>{inc ? "+" : "-"}{aed(Math.abs(Number(t.amount)))}</p>
                     <div className="flex justify-end gap-2.5 mt-0.5">
                       <button onClick={() => startEdit(i)} className="text-brand-muted hover:text-brand-mid" aria-label="Edit"><Pencil className="h-3.5 w-3.5" /></button>
-                      <button onClick={() => onDelete(i)} className="text-brand-muted hover:text-brand-coral" aria-label="Delete"><Trash2 className="h-3.5 w-3.5" /></button>
+                      <button onClick={() => { onDelete(i); toast("Transaction deleted"); }} className="text-brand-muted hover:text-brand-coral" aria-label="Delete"><Trash2 className="h-3.5 w-3.5" /></button>
                     </div>
                   </div>
                 </div>
