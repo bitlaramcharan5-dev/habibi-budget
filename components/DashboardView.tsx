@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Plus, Upload, Bell, Sparkles, CalendarClock, Target, TrendingDown, Wallet, ShieldCheck, AlertTriangle, ChevronRight, Check, Sun, Moon, Receipt} from "lucide-react";
 import { Profile, Tx, Bill, monthFacts, rentFacts, canAfford, extractAmount, nudges, upcoming, personaInfo, aed, fmt, CATEGORY_COLOR, isIncome, spendOf, habibiScore, monthLabel } from "@/lib/finance";
 import { Goal } from "@/lib/extras";
-import { CountUp, Progress, EmptyState, Ring} from "@/components/ui";
+import { Progress, EmptyState, Ring, Digits } from "@/components/ui";
 import CategoryIcon, { GoalIcon } from "./CategoryIcon";
 
 export default function DashboardView({ profile, transactions, bills, goals, unread, onBell, onGoLedger, onGoGoals, onGoChat = () => {}, onOpenTour, showTourCard, onDismissTour, dark = true, onToggleTheme = () => {} }: {
@@ -33,10 +33,10 @@ export default function DashboardView({ profile, transactions, bills, goals, unr
   return (
     <div className="p-4 space-y-5 max-w-md mx-auto tab-enter">
       <div className="flex justify-between items-start pt-1">
-        <div>
-          <p className="eyebrow">{info.plan}</p>
-          <h1 className="font-display text-[28px] font-bold tracking-tight mt-1">Hey, {firstName}</h1>
-          <p className="text-xs text-brand-muted mt-1 max-w-[230px]">{info.tagline}</p>
+        <div className="t-stagger is-shown">
+          <p className="eyebrow t-stagger-line">{info.plan}</p>
+          <h1 className="font-display text-[28px] font-bold tracking-tight mt-1 t-stagger-line t-stagger-line--2">Hey, {firstName}</h1>
+          <p className="text-xs text-brand-muted mt-1 max-w-[230px] t-stagger-line t-stagger-line--3">{info.tagline}</p>
         </div>
         <div className="flex items-center gap-2 mt-1">
           <button onClick={onToggleTheme} aria-pressed={dark} aria-label="Toggle dark mode" className="w-11 h-11 rounded-full btn-ghost flex items-center justify-center">
@@ -44,7 +44,7 @@ export default function DashboardView({ profile, transactions, bills, goals, unr
           </button>
           <button onClick={onBell} className="relative w-11 h-11 rounded-full btn-ghost flex items-center justify-center" aria-label="Notifications">
             <Bell className="h-5 w-5" />
-            {unread > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-brand-coral text-white text-[10px] font-bold flex items-center justify-center scale-in">{unread}</span>}
+            {unread > 0 && <span key={unread} className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-brand-coral text-white text-[10px] font-bold flex items-center justify-center t-badge-pop">{unread}</span>}
           </button>
         </div>
       </div>
@@ -70,7 +70,7 @@ export default function DashboardView({ profile, transactions, bills, goals, unr
             <p className="text-[11px] text-white/70">There is no {info.incomeLabel.toLowerCase()} on file, so I cannot work out what is left to spend. Add it in Profile.</p>
           </div>
         ) : (<>
-        <h2 className="font-display text-[44px] leading-none font-extrabold tracking-tight"><span className="text-xl font-bold text-white/70 mr-1.5">AED</span><CountUp value={Math.round(f.safeLeft)} /></h2>
+        <h2 className="font-display text-[44px] leading-none font-extrabold tracking-tight"><span className="text-xl font-bold text-white/70 mr-1.5">AED</span><Digits value={Math.round(f.safeLeft)} /></h2>
         <p className="text-[11px] text-white/70">After rent ({aed(f.rentMonthly)}/month){f.remittance ? " and money sent home" : ""}. {f.safeLeft > 0 ? `About ${aed(f.dailySafe)} a day.` : "You are over for this month."}</p>
         <div className="pt-1">
           <Progress pct={Math.min(100, (f.spentTotal / Math.max(1, f.statedIncome)) * 100)} over={f.spentTotal > f.statedIncome} />
