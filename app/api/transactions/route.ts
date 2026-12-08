@@ -54,9 +54,38 @@ export async function POST(req: NextRequest) {
         category: seal(String(r.category || "Uncategorized").slice(0, 60)),
         date: String(r.date),
         user_id: g.userId,
+        client_id: r.client_id ? String(r.client_id).slice(0, 64) : null,
       })).filter((r: any) => r.merchant && isFinite(r.amount) && r.date);
       if (!rows.length) return NextResponse.json({ error: "No valid rows." }, { status: 400 });
-      const { data, error } = await client.from("transactions").insert(rows).select();
+
+      const stripClientId = (list: any[]) => list.map(({ client_id, ...rest }: any) => rest);
+      const missingClientIdCol = (e: any) => /client_id/i.test(e?.message || "") && /does not exist|could not find|schema cache/i.test(e?.message || "");
+
+      let { data, error } = await client.from("transactions").insert(rows).select();
+      if (error && missingClientIdCol(error)) {
+        // Live DB before the client_id migration: save without the idempotency key.
+        ({ data, error } = await client.from("transactions").insert(stripClientId(rows)).select());
+      } else if (error && error.code === "23505") {
+        // Idempotent retry: at least one client_id is already saved. Insert the
+        // genuinely new rows one by one and return the full set, so a retried
+        // save can never create a duplicate.
+        const out: any[] = [];
+        for (const row of rows) {
+          const one = await client.from("transactions").insert(row).select();
+          if (!one.error && one.data) { out.push(...one.data); continue; }
+          if (one.error && one.error.code === "23505" && row.client_id) {
+            const { data: existing } = await client.from("transactions").select("*").eq("user_id", g.userId).eq("client_id", row.client_id).maybeSingle();
+            if (existing) { out.push(existing); continue; }
+          }
+          if (one.error && missingClientIdCol(one.error)) {
+            const again = await client.from("transactions").insert(stripClientId([row])).select();
+            if (!again.error && again.data) { out.push(...again.data); continue; }
+            return NextResponse.json({ error: again.error?.message || "Insert failed." }, { status: 500 });
+          }
+          return NextResponse.json({ error: one.error?.message || "Insert failed." }, { status: 500 });
+        }
+        return NextResponse.json({ transactions: out.map(open) });
+      }
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
       return NextResponse.json({ transactions: (data || []).map(open) });
     }
