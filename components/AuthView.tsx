@@ -10,9 +10,11 @@ export default function AuthView({ onDemo }: { onDemo: () => void }) {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [shakeN, setShakeN] = useState(0);
 
   const handleSubmit = async () => {
     setError("");
+    setShakeN(n => n + 1);
     const em = email.trim();
     if (!em || !em.includes("@")) { setError("Enter a valid email address."); return; }
     if (password.length < 6) { setError("Password must be at least 6 characters."); return; }
@@ -47,7 +49,7 @@ export default function AuthView({ onDemo }: { onDemo: () => void }) {
         <p className="text-xs text-brand-muted tracking-wide">Track spending. Get roasted. Build wealth. Yalla.</p>
       </div>
 
-      <div className="w-full space-y-3 fade-up fade-up-2 relative mt-10">
+      <div key={`shake-${shakeN}`} className={`w-full space-y-3 fade-up fade-up-2 relative mt-10 t-shake ${error ? "is-shaking" : ""}`}>
         {isSupabaseConfigured ? (
           <>
             <input
@@ -95,7 +97,7 @@ export default function AuthView({ onDemo }: { onDemo: () => void }) {
           </>
         )}
 
-        {error && <p className="text-xs text-rose-500 text-center">{error}</p>}
+        {error && <p className="text-xs text-rose-500 text-center t-error-msg">{error}</p>}
       </div>
 
       <p className="absolute bottom-6 text-[10px] text-brand-muted tracking-[0.3em] uppercase fade-up fade-up-3">Dubai · UAE</p>

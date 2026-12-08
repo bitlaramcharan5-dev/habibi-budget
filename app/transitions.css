@@ -1,0 +1,272 @@
+/* Habibi x transitions.dev — motion layer.
+   Recipes from transitions.dev (free tier), tokens tuned to Habibi's
+   blue-grotto accent and glass style. All motion collapses under
+   prefers-reduced-motion (the global guard in globals.css covers these too). */
+
+:root {
+  --stream-gap: 40ms;
+  --stream-fade: 320ms;
+  --stream-blur: 1px;
+  --stream-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --think-hold: 1900ms;
+  --think-swap: 180ms;
+  --think-distance: 8px;
+  --think-blur: 2px;
+  --think-shimmer: 1800ms;
+  --think-base: var(--muted);
+  --think-highlight: var(--accent);
+  --think-ease: ease-in-out;
+
+  --check-opacity-dur: 450ms;
+  --check-rotate-dur: 450ms;
+  --check-rotate-from: 70deg;
+  --check-bob-dur: 450ms;
+  --check-y-amount: 14px;
+  --check-blur-dur: 450ms;
+  --check-blur-from: 6px;
+  --check-path-dur: 450ms;
+  --check-path-delay: 90ms;
+  --check-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --check-ease-bob: cubic-bezier(0.34, 1.35, 0.64, 1);
+
+  --digit-dur: 500ms;
+  --digit-distance: 10px;
+  --digit-stagger: 45ms;
+  --digit-blur: 2px;
+  --digit-ease: cubic-bezier(0.34, 1.45, 0.64, 1);
+
+  --tabs-dur: 280ms;
+  --tabs-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --page-slide-distance: 26px;
+  --page-slide-dur: 380ms;
+  --page-slide-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --page-blur: 2px;
+
+  --stagger-dur: 480ms;
+  --stagger-distance: 12px;
+  --stagger-blur: 2px;
+  --stagger-stagger: 110ms;
+  --stagger-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --panel-open-dur: 300ms;
+  --panel-close-dur: 180ms;
+  --panel-translate-y: 10px;
+  --panel-blur: 2px;
+  --panel-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --toast-distance: 14px;
+  --toast-scale: 0.96;
+  --toast-blur: 2px;
+  --toast-open: 320ms;
+  --toast-close: 180ms;
+  --toast-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --shake-distance: 7px;
+  --shake-overshoot: 3px;
+  --shake-dur-a: 80ms;
+  --shake-dur-b: 60ms;
+  --shake-ease: cubic-bezier(0.36, 0.07, 0.19, 0.97);
+
+  --badge-slide-dur: 380ms;
+  --badge-slide-ease: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --badge-pop-dur: 260ms;
+  --badge-pop-ease: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --badge-blur: 2px;
+}
+
+/* ---------- Streaming text (chat AI replies) ---------- */
+.t-stream-w {
+  opacity: 0;
+  filter: blur(var(--stream-blur));
+  transition: opacity var(--stream-fade) var(--stream-ease), filter var(--stream-fade) var(--stream-ease);
+}
+.t-stream-w.is-in { opacity: 1; filter: blur(0); }
+
+/* ---------- Thinking states (AI working / import stages) ---------- */
+.t-think { position: relative; display: inline-block; text-align: left; }
+.t-think-sizer { display: block; visibility: hidden; white-space: nowrap; }
+.t-think-text {
+  position: absolute; top: 0; left: 0; right: 0;
+  display: block; color: var(--think-base); white-space: nowrap;
+  animation: t-think-in var(--think-swap) var(--think-ease) both;
+}
+.t-think-text::before {
+  content: attr(data-text);
+  position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(90deg, transparent 0%, transparent 40%, var(--think-highlight) 50%, transparent 60%, transparent 100%);
+  background-size: 400% 100%; background-repeat: no-repeat;
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent; -webkit-text-fill-color: transparent;
+  animation: t-think-shimmer var(--think-shimmer) linear infinite;
+}
+@keyframes t-think-shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0% 0; } }
+@keyframes t-think-in {
+  from { transform: translateY(var(--think-distance)); filter: blur(var(--think-blur)); opacity: 0; }
+  to { transform: translateY(0); filter: blur(0); opacity: 1; }
+}
+
+/* ---------- Success check (confirm card / import done) ---------- */
+.t-success-check { display: inline-block; transform-origin: center; opacity: 0; will-change: transform, opacity, filter; }
+.t-success-check svg { display: block; overflow: visible; }
+.t-success-check svg path { stroke-dasharray: 24; stroke-dashoffset: 24; }
+.t-success-check[data-state="in"] {
+  animation:
+    t-check-fade var(--check-opacity-dur) var(--check-ease-out) forwards,
+    t-check-rotate var(--check-rotate-dur) var(--check-ease-out) forwards,
+    t-check-blur var(--check-blur-dur) var(--check-ease-out) forwards,
+    t-check-bob var(--check-bob-dur) var(--check-ease-bob) forwards;
+}
+.t-success-check[data-state="in"] svg path {
+  animation: t-check-draw var(--check-path-dur) var(--check-ease-out) var(--check-path-delay) forwards;
+}
+@keyframes t-check-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes t-check-rotate { from { transform: rotate(var(--check-rotate-from)); } to { transform: rotate(0deg); } }
+@keyframes t-check-blur { from { filter: blur(var(--check-blur-from)); } to { filter: blur(0); } }
+@keyframes t-check-bob { from { translate: 0 var(--check-y-amount); } to { translate: 0 0; } }
+@keyframes t-check-draw { to { stroke-dashoffset: 0; } }
+
+/* ---------- Number pop-in (hero balance digits) ---------- */
+@keyframes t-digit-pop-in {
+  0% { transform: translateY(var(--digit-distance)); opacity: 0; filter: blur(var(--digit-blur)); }
+  100% { transform: translateY(0); opacity: 1; filter: blur(0); }
+}
+.t-digit-group { display: inline-flex; align-items: baseline; }
+.t-digit { display: inline-block; will-change: transform, opacity, filter; }
+.t-digit-group.is-animating .t-digit { animation: t-digit-pop-in var(--digit-dur) var(--digit-ease) both; }
+.t-digit-group.is-animating .t-digit[data-stagger="1"] { animation-delay: var(--digit-stagger); }
+.t-digit-group.is-animating .t-digit[data-stagger="2"] { animation-delay: calc(var(--digit-stagger) * 2); }
+
+/* ---------- Tabs sliding (Goals / Smart Budget / Next month) ---------- */
+.t-tabs { position: relative; display: flex; align-items: center; gap: 3px; padding: 3px; }
+.t-tab {
+  position: relative; z-index: 1; flex: 1;
+  appearance: none; border: 0; background: transparent; cursor: pointer;
+  height: 36px; border-radius: 999px;
+  color: var(--muted); font-weight: 700; font-size: 13px;
+  transition: color var(--tabs-dur) var(--tabs-ease);
+}
+.t-tab[aria-selected="true"] { color: #FFFFFF; }
+.t-tabs-pill {
+  position: absolute; top: 3px; left: 0; height: 36px; width: 0; z-index: 0;
+  background: var(--accent); border-radius: 999px;
+  box-shadow: 0 10px 22px -10px rgba(4, 118, 208, 0.55);
+  transform: translateX(0);
+  transition: transform var(--tabs-dur) var(--tabs-ease), width var(--tabs-dur) var(--tabs-ease);
+  will-change: transform, width; pointer-events: none;
+}
+
+/* ---------- Page side-by-side (onboarding steps, direction aware) ---------- */
+@keyframes t-page-fwd {
+  from { opacity: 0; transform: translateX(var(--page-slide-distance)); filter: blur(var(--page-blur)); }
+  to { opacity: 1; transform: translateX(0); filter: blur(0); }
+}
+@keyframes t-page-back {
+  from { opacity: 0; transform: translateX(calc(var(--page-slide-distance) * -1)); filter: blur(var(--page-blur)); }
+  to { opacity: 1; transform: translateX(0); filter: blur(0); }
+}
+.t-page-fwd { animation: t-page-fwd var(--page-slide-dur) var(--page-slide-ease) both; }
+.t-page-back { animation: t-page-back var(--page-slide-dur) var(--page-slide-ease) both; }
+
+/* ---------- Texts reveal (greetings, onboarding headlines) ---------- */
+.t-stagger-line {
+  display: block; opacity: 0;
+  transform: translateY(var(--stagger-distance)); filter: blur(var(--stagger-blur));
+  transition: opacity var(--stagger-dur) var(--stagger-ease), transform var(--stagger-dur) var(--stagger-ease), filter var(--stagger-dur) var(--stagger-ease);
+  will-change: transform, opacity, filter;
+}
+.t-stagger-line--2 { transition-delay: var(--stagger-stagger); }
+.t-stagger-line--3 { transition-delay: calc(var(--stagger-stagger) * 2); }
+.t-stagger.is-shown .t-stagger-line { opacity: 1; transform: translateY(0); filter: blur(0); }
+
+/* ---------- Panel reveal (drawers, expanding cards) ---------- */
+@keyframes t-panel-in {
+  from { transform: translateY(var(--panel-translate-y)); opacity: 0; filter: blur(var(--panel-blur)); }
+  to { transform: translateY(0); opacity: 1; filter: blur(0); }
+}
+.t-panel-in { animation: t-panel-in var(--panel-open-dur) var(--panel-ease) both; }
+@keyframes t-drawer-in {
+  from { transform: translateX(-24px); opacity: 0; filter: blur(var(--panel-blur)); }
+  to { transform: translateX(0); opacity: 1; filter: blur(0); }
+}
+.t-drawer-in { animation: t-drawer-in var(--panel-open-dur) var(--panel-ease) both; }
+
+/* ---------- Card resize (goal cards growing when opened) ---------- */
+.t-resize { transition: width 300ms var(--panel-ease), height 300ms var(--panel-ease); will-change: width, height; }
+
+/* ---------- Toast ---------- */
+.t-toast-host {
+  position: fixed; left: 0; right: 0; bottom: calc(88px + var(--safe-bottom));
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  z-index: 90; pointer-events: none;
+}
+@media (min-width: 1024px) { .t-toast-host { bottom: 32px; } }
+.t-toast {
+  opacity: 0; transform: translateY(var(--toast-distance)) scale(var(--toast-scale)); filter: blur(var(--toast-blur));
+  transition: opacity var(--toast-close) var(--toast-ease), transform var(--toast-close) var(--toast-ease), filter var(--toast-close) var(--toast-ease);
+  will-change: transform, opacity, filter;
+}
+.t-toast.is-open {
+  opacity: 1; transform: translateY(0) scale(1); filter: blur(0);
+  transition: opacity var(--toast-open) var(--toast-ease), transform var(--toast-open) var(--toast-ease), filter var(--toast-open) var(--toast-ease);
+}
+.t-toast-bubble {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--nav); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  border: 1px solid var(--line); border-radius: 999px;
+  color: var(--ink); font-size: 12px; font-weight: 700;
+  padding: 10px 16px; box-shadow: 0 14px 34px -16px rgba(0, 0, 0, 0.35);
+  max-width: min(86vw, 380px);
+}
+
+/* ---------- Error state shake (sign-in, onboarding validation) ---------- */
+.t-shake.is-shaking { animation: t-input-shake calc(var(--shake-dur-a) * 2 + var(--shake-dur-b) * 2) linear; }
+@keyframes t-input-shake {
+  0% { transform: translateX(0); animation-timing-function: var(--shake-ease); }
+  28.57% { transform: translateX(var(--shake-distance)); animation-timing-function: var(--shake-ease); }
+  57.14% { transform: translateX(calc(var(--shake-distance) * -1)); animation-timing-function: var(--shake-ease); }
+  78.57% { transform: translateX(var(--shake-overshoot)); animation-timing-function: var(--shake-ease); }
+  100% { transform: translateX(0); }
+}
+.t-error-msg { animation: t-panel-in var(--panel-open-dur) var(--panel-ease) both; }
+
+/* ---------- Notification badge (bell) ---------- */
+@keyframes t-badge-slide-in {
+  from { transform: translate(6px, -6px) scale(0.4); opacity: 0; filter: blur(var(--badge-blur)); }
+  to { transform: translate(0, 0) scale(1); opacity: 1; filter: blur(0); }
+}
+.t-badge-pop { animation: t-badge-slide-in var(--badge-slide-dur) var(--badge-slide-ease) both; }
+
+/* ---------- Confetti burst (goal reached) ----------
+   transitions.dev keeps its physics confetti for Pro; this is our own
+   lightweight burst in the same spirit, in Habibi colors. */
+.t-confetti { position: absolute; inset: 0; overflow: visible; pointer-events: none; z-index: 30; }
+.t-confetti i {
+  position: absolute; left: 50%; top: 40%;
+  width: 7px; height: 10px; border-radius: 2px;
+  opacity: 0;
+  animation: t-confetti-fly 950ms cubic-bezier(0.16, 0.84, 0.44, 1) forwards;
+}
+.t-confetti i:nth-child(4n+1) { background: #0476D0; }
+.t-confetti i:nth-child(4n+2) { background: #30D158; }
+.t-confetti i:nth-child(4n+3) { background: #FFD60A; }
+.t-confetti i:nth-child(4n+4) { background: #6FB7EC; }
+.t-confetti i:nth-child(1) { --cx: -70px; --cy: -46px; --cr: 200deg; animation-delay: 0ms; }
+.t-confetti i:nth-child(2) { --cx: 64px; --cy: -60px; --cr: -240deg; animation-delay: 30ms; }
+.t-confetti i:nth-child(3) { --cx: -34px; --cy: -84px; --cr: 320deg; animation-delay: 60ms; }
+.t-confetti i:nth-child(4) { --cx: 40px; --cy: -30px; --cr: -180deg; animation-delay: 90ms; }
+.t-confetti i:nth-child(5) { --cx: -90px; --cy: -12px; --cr: 260deg; animation-delay: 40ms; }
+.t-confetti i:nth-child(6) { --cx: 92px; --cy: -16px; --cr: -300deg; animation-delay: 70ms; }
+.t-confetti i:nth-child(7) { --cx: -12px; --cy: -96px; --cr: 210deg; animation-delay: 100ms; }
+.t-confetti i:nth-child(8) { --cx: 16px; --cy: -70px; --cr: -260deg; animation-delay: 20ms; }
+.t-confetti i:nth-child(9) { --cx: -52px; --cy: -64px; --cr: 290deg; animation-delay: 110ms; }
+.t-confetti i:nth-child(10) { --cx: 56px; --cy: -88px; --cr: -220deg; animation-delay: 50ms; }
+.t-confetti i:nth-child(11) { --cx: -26px; --cy: -34px; --cr: 240deg; animation-delay: 80ms; }
+.t-confetti i:nth-child(12) { --cx: 30px; --cy: -50px; --cr: -280deg; animation-delay: 10ms; }
+@keyframes t-confetti-fly {
+  0% { transform: translate(0, 0) rotate(0deg) scale(0.6); opacity: 0; }
+  12% { opacity: 1; }
+  60% { transform: translate(var(--cx), var(--cy)) rotate(var(--cr)) scale(1); opacity: 1; }
+  100% { transform: translate(calc(var(--cx) * 1.25), calc(var(--cy) * -0.4 + 70px)) rotate(calc(var(--cr) * 1.6)) scale(0.9); opacity: 0; }
+}

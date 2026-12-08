@@ -5,7 +5,7 @@ import { Plus, Trash2, Target, Receipt, Coins, Sparkles, X, Check, Wand2, Copy, 
 import { Bill, Tx, Profile, aed, CATEGORY_DEFS } from "@/lib/finance";
 import { Goal, Budget } from "@/lib/extras";
 import { categoryMonths, spentIn, averageSpend, roundLimit, monthAfter, monthLabel, currentBudgetMonth } from "@/lib/budget";
-import { Ring, EmptyState } from "@/components/ui";
+import { Ring, EmptyState, Tabs, ConfettiBurst, toast } from "@/components/ui";
 import CategoryIcon, { GoalIcon, GOAL_CHOICES } from "./CategoryIcon";
 
 const ACCENT = "#0476D0";
@@ -62,25 +62,35 @@ export default function WealthWallView({ goals, bills, budgets, budgetsNext, tra
     const t = Number(gTarget), s = Number(gSaved || 0);
     if (!gName.trim() || !(t > 0)) return;
     onGoals([...goals.map(g => ({ ...g, target: Number(g.target) || 0, saved: Number(g.saved) || 0 })), { name: gName.trim(), target: t, saved: Math.max(0, s), emoji: gEmoji }]);
+    toast("Goal added");
     setGName(""); setGTarget(""); setGSaved(""); setShowNew(false);
   };
+  const [celebrate, setCelebrate] = useState<number | null>(null);
   const topUp = (i: number) => {
     const v = Math.round(Number(add[i]) * 100) / 100;
     if (!(v > 0) || v > 10000000) return;
     // Coerce: a saved value stored as text would otherwise concatenate instead of add.
+    const g0 = goals[i];
+    const was = g0 ? (Number(g0.saved) || 0) : 0;
+    const target = g0 ? (Number(g0.target) || 0) : 0;
     onGoals(goals.map((g, k) => k === i ? { ...g, target: Number(g.target) || 0, saved: Math.round(((Number(g.saved) || 0) + v) * 100) / 100 } : g));
     setAdd({ ...add, [i]: "" });
+    if (g0 && target > 0 && was < target && was + v >= target) {
+      setCelebrate(i);
+      toast(`Goal reached: ${g0.name}`);
+      setTimeout(() => setCelebrate(null), 1400);
+    } else toast("Savings added");
   };
   const addBill = () => {
     const a = Number(bAmount), d = Math.min(28, Math.max(1, Number(bDay) || 1));
     if (!bName.trim() || !(a > 0)) return;
-    onBills([...bills, { name: bName.trim(), amount: a, day: d }]); setBName(""); setBAmount("");
+    onBills([...bills, { name: bName.trim(), amount: a, day: d }]); toast("Bill reminder added"); setBName(""); setBAmount("");
   };
 
   // ----- budgets -----
   const upsert = (list: Budget[], category: string, limit: number) => list.some(b => b.category === category) ? list.map(b => b.category === category ? { ...b, limit } : b) : [...list, { category, limit }];
-  const addBudget = () => { const l = Number(bLimit); if (!(l > 0)) return; onBudgets(upsert(budgets, bCat, l)); setBLimit(""); };
-  const addNext = () => { const l = Number(nLimit); if (!(l > 0)) return; onBudgetsNext(upsert(budgetsNext, nCat, l)); setNLimit(""); };
+  const addBudget = () => { const l = Number(bLimit); if (!(l > 0)) return; onBudgets(upsert(budgets, bCat, l)); toast("Budget saved"); setBLimit(""); };
+  const addNext = () => { const l = Number(nLimit); if (!(l > 0)) return; onBudgetsNext(upsert(budgetsNext, nCat, l)); toast("Plan saved"); setNLimit(""); };
   const suggest = () => {
     const rows = Object.entries(cm[month] || {}).filter(([c]) => !["Rent", "Rent Cheques", "Remittance", "Transfers", "Credit Card Payments", "Savings", "Investments", "Uncategorized"].includes(c)).sort((a, b) => b[1] - a[1]).slice(0, 8);
     if (!rows.length) return;
@@ -108,9 +118,7 @@ export default function WealthWallView({ goals, bills, budgets, budgetsNext, tra
   const pctOf = (a: number, b: number) => (b > 0 ? (a / b) * 100 : 0);
   const ringColor = (p: number) => (p >= 90 ? WARN : ACCENT);
 
-  const TabBtn = ({ id, label }: { id: Tab; label: string }) => (
-    <button onClick={() => setTab(id)} aria-pressed={tab === id} className={`flex-1 rounded-full py-2.5 text-[13px] font-bold ${tab === id ? "btn-primary" : "text-brand-muted"}`}>{label}</button>
-  );
+
 
   const newGoalForm = (
     <div className="card p-4 space-y-2.5 fade-up">
@@ -137,7 +145,7 @@ export default function WealthWallView({ goals, bills, budgets, budgetsNext, tra
           <button onClick={() => setEdit(e => !e)} aria-label="Edit limit" className="text-brand-muted"><ChevronRight className={`h-4 w-4 transition-transform ${edit ? "rotate-90" : ""}`} /></button>
         </div>
         {edit && (
-          <div className="flex gap-2 mt-3">
+          <div className="flex gap-2 mt-3 t-panel-in">
             <input type="number" inputMode="decimal" value={val} onChange={e => setVal(e.target.value)} className="flex-1 input-soft rounded-full px-4 py-2.5 text-xs" aria-label="Limit AED" />
             <button onClick={() => { const l = Number(val); if (l > 0) { onChange(list.map(x => x.category === b.category ? { ...x, limit: l } : x)); setEdit(false); } }} className="btn-primary rounded-full px-4 text-xs font-bold flex items-center gap-1"><Check className="h-3.5 w-3.5" />Save</button>
             <button onClick={() => onChange(list.filter(x => x.category !== b.category))} aria-label="Remove budget" className="btn-ghost rounded-full px-3"><Trash2 className="h-4 w-4" /></button>
@@ -157,7 +165,7 @@ export default function WealthWallView({ goals, bills, budgets, budgetsNext, tra
       </div>
 
       {/* Tab switcher */}
-      <div className="card p-1 flex gap-1" role="tablist"><TabBtn id="goals" label="Goals" /><TabBtn id="budget" label="Smart Budget" /><TabBtn id="next" label="Next month" /></div>
+      <Tabs<Tab> options={[{ id: "goals", label: "Goals" }, { id: "budget", label: "Smart Budget" }, { id: "next", label: "Next month" }]} value={tab} onChange={setTab} />
 
       {tab === "goals" && (
         <div className="space-y-4 lg:grid lg:grid-cols-2 lg:gap-5 lg:space-y-0 lg:items-start">
@@ -171,14 +179,15 @@ export default function WealthWallView({ goals, bills, budgets, budgetsNext, tra
             {goals.map((g, i) => {
               const p = g.target ? (g.saved / g.target) * 100 : 0;
               return (
-                <div key={i} className="card p-3.5 fade-up">
+                <div key={i} className="card p-3.5 fade-up relative">
+                  {celebrate === i && <ConfettiBurst />}
                   <button onClick={() => setOpen(open === i ? null : i)} className="w-full flex items-center gap-3 text-left" aria-expanded={open === i}>
                     <GoalAvatar icon={g.emoji || "target"} />
                     <span className="min-w-0 flex-1"><span className="block text-[16px] font-bold truncate">{g.name}</span><span className="block text-[13px] text-brand-muted">{aed(g.saved)}/{aed(g.target)}</span></span>
                     <Ring pct={p} size={48} stroke={4} color={ACCENT} />
                   </button>
                   {open === i && (
-                    <div className="flex gap-2 mt-3">
+                    <div className="flex gap-2 mt-3 t-panel-in">
                       <input type="number" inputMode="decimal" value={add[i] || ""} onChange={e => setAdd({ ...add, [i]: e.target.value })} placeholder="Add savings, AED" className="flex-1 input-soft rounded-full px-4 py-2.5 text-xs" />
                       <button onClick={() => topUp(i)} className="btn-primary rounded-full px-4 text-xs font-bold">Add</button>
                       <button onClick={() => { onGoals(goals.filter((_, k) => k !== i)); setOpen(null); }} className="btn-ghost rounded-full px-3" aria-label="Delete goal"><Trash2 className="h-4 w-4" /></button>
