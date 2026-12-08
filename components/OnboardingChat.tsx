@@ -45,6 +45,8 @@ export default function OnboardingChat({ onComplete }: { onComplete: (profile: a
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
   const [tried, setTried] = useState(false);
+  const [dir, setDir] = useState<"fwd" | "back">("fwd");
+  const [shakeN, setShakeN] = useState(0);
   const steps = useMemo(() => buildSteps(a), [a]);
   const step = steps[Math.min(i, steps.length - 1)];
   const info = personaInfo({ persona: a.persona, household_size: a.household_size });
@@ -59,10 +61,11 @@ export default function OnboardingChat({ onComplete }: { onComplete: (profile: a
     const next = { ...a, ...patch };
     setA(next);
     setText("");
+    setDir("fwd");
     setI(n => n + 1);
   };
   const submitInput = () => {
-    if (!valid()) { setTried(true); return; }
+    if (!valid()) { setTried(true); setShakeN(n => n + 1); return; }
     setTried(false);
     if (step.kind === "number") advance({ [step.key]: Number(text) });
     else if (step.kind === "date") advance({ [step.key]: text || undefined });
@@ -70,6 +73,7 @@ export default function OnboardingChat({ onComplete }: { onComplete: (profile: a
   };
   const back = () => {
     if (i === 0) return;
+    setDir("back");
     const prev = steps[i - 1];
     setText(prev.kind === "text" || prev.kind === "number" || prev.kind === "date" ? String(a[prev.key] ?? "") : "");
     setI(i - 1);
@@ -103,12 +107,14 @@ export default function OnboardingChat({ onComplete }: { onComplete: (profile: a
         </div>
       )}
 
-      <div key={step.key} className="flex-1 flex flex-col justify-center step-in py-6">
+      <div key={`${step.key}-${i}`} className={`flex-1 flex flex-col justify-center ${dir === "fwd" ? "t-page-fwd" : "t-page-back"} py-6`}>
         {step.kind === "welcome" && (
           <div className="text-center space-y-5">
             <div className="orb float w-28 h-28 rounded-full mx-auto flex items-center justify-center"><img src="/logo.png" alt="Habibi" className="w-16 h-16 rounded-2xl" /></div>
-            <h1 className="font-display text-[32px] leading-tight font-extrabold">{step.title}</h1>
-            <p className="text-sm text-brand-muted leading-relaxed px-4">{step.sub}</p>
+            <div className="t-stagger is-shown space-y-5">
+              <h1 className="font-display text-[32px] leading-tight font-extrabold t-stagger-line">{step.title}</h1>
+              <p className="text-sm text-brand-muted leading-relaxed px-4 t-stagger-line t-stagger-line--2">{step.sub}</p>
+            </div>
             <div className="flex justify-center gap-2 text-[11px] font-semibold text-brand-ink/70 pt-1">
               <span className="chip px-3 py-1.5 flex items-center gap-1.5"><Home className="h-3 w-3" strokeWidth={1.8} />Rent cheques</span><span className="chip px-3 py-1.5 flex items-center gap-1.5"><Receipt className="h-3 w-3" strokeWidth={1.8} />Statements</span><span className="chip px-3 py-1.5 flex items-center gap-1.5"><Target className="h-3 w-3" strokeWidth={1.8} />Goals</span>
             </div>
@@ -133,7 +139,7 @@ export default function OnboardingChat({ onComplete }: { onComplete: (profile: a
             )}
             {(step.kind === "text" || step.kind === "number" || step.kind === "date") && (
               <div className="space-y-3">
-                <div className="relative">
+                <div className={`relative t-shake ${tried && !valid() ? "is-shaking" : ""}`} key={`shake-${shakeN}`}>
                   <input autoFocus type={step.kind === "number" ? "number" : step.kind === "date" ? "date" : "text"} inputMode={step.kind === "number" ? "decimal" : undefined}
                     value={text} placeholder={step.placeholder} onChange={e => { setText(e.target.value); setTried(false); }} onKeyDown={e => e.key === "Enter" && submitInput()}
                     className="w-full input-soft rounded-2xl px-5 py-4 text-lg font-semibold pr-24" />
@@ -142,7 +148,7 @@ export default function OnboardingChat({ onComplete }: { onComplete: (profile: a
                 {step.key === "lifestyle_area" && (
                   <div className="flex flex-wrap gap-2">{AREAS.map(x => <button key={x} onClick={() => setText(x)} className="chip px-3 py-1.5 text-xs font-semibold">{x}</button>)}</div>
                 )}
-                {tried && !valid() && <p role="alert" className="text-xs font-semibold text-[#c0392b]">{step.kind === "text" ? "Please type an answer to continue." : step.kind === "number" ? (text.trim() !== "" && Number(text) < 0 ? "Please enter 0 or a positive amount." : "Please enter an amount in AED (0 if none).") : "Please pick a date, or skip."}</p>}
+                {tried && !valid() && <p role="alert" className="text-xs font-semibold text-[#c0392b] t-error-msg">{step.kind === "text" ? "Please type an answer to continue." : step.kind === "number" ? (text.trim() !== "" && Number(text) < 0 ? "Please enter 0 or a positive amount." : "Please enter an amount in AED (0 if none).") : "Please pick a date, or skip."}</p>}
                 <button onClick={submitInput} className="w-full btn-primary rounded-2xl py-4 text-sm font-bold flex items-center justify-center gap-2">
                   {step.optional && !text ? "Skip for now" : "Continue"} <ArrowRight className="h-4 w-4" />
                 </button>
