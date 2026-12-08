@@ -48,6 +48,9 @@ const DEMO_BILLS = [
 type ActiveTab = "home" | "chat" | "ledger" | "goals" | "profile";
 const LEGACY_COLS = ["id", "full_name", "salary_aed", "tier", "rent_amount", "rent_cheques", "remittance_target", "lifestyle_area", "habibi_score", "payday_day", "loan_emi"];
 const EXTRA_KEY = "habibi_profile_extra";
+// Unique key attached to every new transaction before it is saved, so a retried
+// save hits the server's de-dup instead of inserting the same row twice.
+const newClientId = () => (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`);
 // Removes everything this app keeps on the device except the theme, so the next account starts clean.
 const wipeLocal = () => {
   try {
@@ -160,9 +163,10 @@ export default function Home_() {
     const { data: prof } = await supabase.from("profiles").select("*").eq("id", user.id).single();
     if (prof) {
       setProfile(withExtra(prof));
-      const encTxs = await fetchTxs();
+      let encTxs: any[] | null = null;
+      try { encTxs = await fetchTxs(); } catch { encTxs = undefined as any; }
       if (encTxs) { setTransactions(encTxs); encryptExistingTxs(); }
-      else {
+      else if (encTxs === null) {
         const { data: txs } = await supabase.from("transactions").select("*").eq("user_id", user.id).order("date", { ascending: false });
         if (txs) setTransactions(txs);
       }
@@ -223,12 +227,19 @@ export default function Home_() {
     };
     if (demoMode) { const merged = [...fresh, ...transactions]; demoStore.saveTransactions(merged); setTransactions(merged); }
     else if (userId && fresh.length) {
-      const inserted = await insertTxs(fresh);
-      if (inserted) setTransactions(prev => [...inserted, ...prev]);
-      else {
-        const rows = fresh.map(t => ({ ...t, user_id: userId }));
-        supabase.from("transactions").insert(rows).then(() => {});
-        setTransactions(prev => [...rows, ...prev]);
+      // client_id makes saving idempotent: a retry of this same batch can never duplicate rows.
+      const keyed = fresh.map(t => ({ ...t, client_id: newClientId() }));
+      try {
+        const inserted = await insertTxs(keyed);
+        if (inserted) setTransactions(prev => [...inserted, ...prev]);
+        else {
+          const rows = keyed.map(({ client_id, ...t }) => ({ ...t, user_id: userId }));
+          supabase.from("transactions").insert(rows).then(() => {});
+          setTransactions(prev => [...rows, ...prev]);
+        }
+      } catch (e: any) {
+        setTransactions(prev => [...keyed, ...prev]);
+        toast(e?.message || "Could not save securely. The import is on this device but not saved to your account yet.");
       }
     } else setTransactions(prev => [...fresh, ...prev]);
     setLastImport(summary);
@@ -244,9 +255,14 @@ export default function Home_() {
     clean.category = tx.category || clean.category;
     if (demoMode) saveTxs([clean, ...transactions]);
     else if (userId) {
-      const inserted = await insertTxs([clean]);
-      if (inserted && inserted[0]) setTransactions(prev => [inserted[0], ...prev]);
-      else { const { data } = await supabase.from("transactions").insert({ ...clean, user_id: userId }).select(); if (data && data[0]) setTransactions(prev => [data[0], ...prev]); }
+      const keyed = { ...clean, client_id: newClientId() };
+      try {
+        const inserted = await insertTxs([keyed]);
+        if (inserted && inserted[0]) setTransactions(prev => [inserted[0], ...prev]);
+        else { const { client_id, ...row } = keyed; const { data } = await supabase.from("transactions").insert({ ...row, user_id: userId }).select(); if (data && data[0]) setTransactions(prev => [data[0], ...prev]); }
+      } catch (e: any) {
+        toast(e?.message || "Could not save securely. Try again in a moment.");
+      }
     }
     else setTransactions(prev => [clean, ...prev]);
     if (tx.category) setLearned(learnCategory(tx.merchant, tx.category));
@@ -259,8 +275,10 @@ export default function Home_() {
     if (prev && prev.category !== clean.category) setLearned(learnCategory(clean.merchant, clean.category));
     if (demoMode) saveTxs(next); else {
       if (prev?.id) {
-        const ok = await updateTx(prev.id, clean);
-        if (ok === null) await supabase.from("transactions").update(clean).eq("id", prev.id);
+        try {
+          const ok = await updateTx(prev.id, clean);
+          if (ok === null) await supabase.from("transactions").update(clean).eq("id", prev.id);
+        } catch (e: any) { toast(e?.message || "Could not save that change securely. Try again in a moment."); }
       }
       setTransactions(next);
     }
@@ -273,15 +291,17 @@ export default function Home_() {
     const key = merchantKey(tx.merchant);
     const next = transactions.map(t => (t === tx || (key && merchantKey(t.merchant) === key) ? { ...t, category } : t));
     if (demoMode) saveTxs(next);
-    else { setTransactions(next); next.forEach((t, i) => { if (t.id && t.category !== transactions[i].category) updateTx(t.id, { category }).then(ok => { if (ok === null) supabase.from("transactions").update({ category }).eq("id", t.id).then(() => {}); }); }); }
+    else { setTransactions(next); next.forEach((t, i) => { if (t.id && t.category !== transactions[i].category) updateTx(t.id, { category }).then(ok => { if (ok === null) supabase.from("transactions").update({ category }).eq("id", t.id).then(() => {}); }).catch(() => toast("Could not save that change securely. Try again in a moment.")); }); }
   };
 
   const handleDelete = async (index: number) => {
     const tx = transactions[index]; const next = transactions.filter((_, i) => i !== index);
     if (demoMode) saveTxs(next); else {
       if (tx?.id) {
-        const ok = await deleteTx(tx.id);
-        if (ok === null) await supabase.from("transactions").delete().eq("id", tx.id);
+        try {
+          const ok = await deleteTx(tx.id);
+          if (ok === null) await supabase.from("transactions").delete().eq("id", tx.id);
+        } catch (e: any) { toast(e?.message || "Could not delete securely. Try again in a moment."); }
       }
       setTransactions(next);
     }
