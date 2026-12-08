@@ -18,7 +18,7 @@ import LedgerView, { ImportSummary } from "@/components/LedgerView";
 import WealthWallView from "@/components/WealthWallView";
 import ProfileView from "@/components/ProfileView";
 import TourModal from "@/components/TourModal";
-import { Sheet } from "@/components/ui";
+import { Sheet, ToastHost, Thinking, toast } from "@/components/ui";
 import { Home, MessageCircle, Target, UserRound, Bell, Sun, Moon, BarChart3} from "lucide-react";
 
 
@@ -232,6 +232,8 @@ export default function Home_() {
       }
     } else setTransactions(prev => [...fresh, ...prev]);
     setLastImport(summary);
+    if (summary.added > 0) toast(`Imported ${summary.added} transaction${summary.added === 1 ? "" : "s"}`);
+    else toast("Nothing new in that statement");
     return summary;
   };
 
@@ -301,8 +303,15 @@ export default function Home_() {
 
   if (loading) {
     return (
-      <div className="flex h-screen items-center justify-center">
-        <div className="text-center space-y-3"><div className="orb float w-16 h-16 rounded-full mx-auto flex items-center justify-center"><img src="/logo.png" alt="" className="w-9 h-9 rounded-lg" /></div><p className="text-xs text-brand-muted font-semibold">Getting your money ready</p></div>
+      <div className="min-h-screen max-w-md mx-auto p-4 space-y-4 pt-8">
+        <div className="flex items-center gap-3">
+          <div className="orb float w-11 h-11 rounded-full flex items-center justify-center shrink-0"><img src="/logo.png" alt="" className="w-6 h-6 rounded-md" /></div>
+          <Thinking className="text-xs font-semibold" states={["Getting your money ready", "Opening your ledger", "Polishing the glass"]} />
+        </div>
+        <div className="skeleton h-44 !rounded-[20px]" />
+        <div className="grid grid-cols-2 gap-3"><div className="skeleton h-12" /><div className="skeleton h-12" /></div>
+        <div className="skeleton h-24" />
+        <div className="skeleton h-24" />
       </div>
     );
   }
@@ -377,6 +386,7 @@ export default function Home_() {
         </Sheet>
       )}
       {showTour && <TourModal onClose={closeTour} />}
+      <ToastHost />
     </div>
   );
     }
