@@ -53,6 +53,7 @@ export async function readCloud(user?: any): Promise<CloudData> {
 export async function writeCloud(patch: CloudData): Promise<boolean> {
   if (!isSupabaseConfigured) return false;
   if (apiMode !== false) {
+    let unavailable = false;
     try {
       const t = await accessToken();
       if (t) {
@@ -62,9 +63,13 @@ export async function writeCloud(patch: CloudData): Promise<boolean> {
           body: JSON.stringify(patch),
         });
         if (res.ok) { apiMode = true; return true; }
-        if (res.status === 503) apiMode = false;
+        if (res.status === 503) { apiMode = false; unavailable = true; }
       }
     } catch {}
+    // Any failure other than a confirmed "encryption unavailable" (503): do NOT
+    // fall through to a plaintext write. Report failure and keep the data local
+    // until the encrypted write succeeds.
+    if (!unavailable) return false;
   }
   try {
     const { data: { user } } = await supabase.auth.getUser();
