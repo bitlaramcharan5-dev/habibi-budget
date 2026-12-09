@@ -1,5 +1,5 @@
 import { verifyUser, supabaseConfigured } from "@/lib/authCheck";
-import { rateLimit } from "@/lib/rateLimit";
+import { rateLimit, clientIp } from "@/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { groqCreate, hasGroqKey } from "@/lib/groqPool";
 import { AGENTS, STYLE_RULES, pickAgent } from "@/lib/agents";
@@ -68,7 +68,15 @@ export async function POST(req: NextRequest) {
       if (!uid) return NextResponse.json({ error: "Sign in to chat." }, { status: 401 });
       const rl = rateLimit("chat:" + uid, 40, 60 * 1000);
       if (!rl.allowed) return NextResponse.json({ error: "Too many messages. Wait a minute and try again." }, { status: 429 });
+    } else {
+      // Demo mode (no accounts configured) still spends server AI credit, so it
+      // gets a strict per-IP limit instead of no limit at all.
+      const rl = rateLimit("chat:ip:" + clientIp(req), 20, 60 * 1000);
+      if (!rl.allowed) return NextResponse.json({ error: "Too many messages. Wait a minute and try again." }, { status: 429 });
     }
+    // Bound the request before parsing the body: chat never needs a big payload.
+    const declaredBytes = Number(req.headers.get("content-length") || 0);
+    if (declaredBytes > 65536) return NextResponse.json({ error: "That request is too large." }, { status: 413 });
     const body = await req.json();
     const message: string = String(body.message || "").slice(0, 1000);
     const history: { role: string; content: string }[] = Array.isArray(body.history) ? body.history.slice(-10) : [];

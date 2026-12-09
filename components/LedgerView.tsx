@@ -341,7 +341,6 @@ export default function LedgerView({ onImportComplete, transactions, onAdd, onDe
     if (filter === "review" && t.category !== "Uncategorized") return false;
     if (filter === "income" && !isIncome(t)) return false;
     if (query && !`${t.merchant} ${t.category}`.toLowerCase().includes(query.toLowerCase())) return false;
-    return true;
     if (month !== "all" && !String(t.date).startsWith(month)) return false;
     return true;
   }), [transactions, filter, query, month]);

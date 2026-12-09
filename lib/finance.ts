@@ -40,7 +40,10 @@ export type { Learned };
 
 const INCOME_CATS = /^(salary|freelance & side income|bonus|refunds & cashback|family support received|other income|income|refund|deposit|credited)$/i;
 export const isIncome = (t: Tx) => Number(t.amount) > 0 && (INCOME_CATS.test(String(t.category || "")) || /salary|payroll|refund|cashback/i.test(String(t.merchant || "")));
-const SIDE_INCOME_CATS = /^(freelance & side income|bonus|family support received|other income|income|deposit|credited)$/i;
+// Side income counts as money in on top of salary. Refunds and cashback are here
+// too: a refund is money back in your pocket, so it raises what is left to spend
+// instead of vanishing from both spending and income.
+const SIDE_INCOME_CATS = /^(freelance & side income|bonus|refunds & cashback|refund|family support received|other income|income|deposit|credited)$/i;
 export const isSideIncome = (t: Tx) => Number(t.amount) > 0 && SIDE_INCOME_CATS.test(String(t.category || "")) && !/salary|payroll/i.test(String(t.merchant || ""));
 export const MAX_AMOUNT = 10000000;
 export const spendOf = (t: Tx) => (isIncome(t) ? 0 : Math.abs(Number(t.amount) || 0));
@@ -79,6 +82,24 @@ export function personaInfo(p: Pick<Profile, "persona" | "household_size">): Per
   }
 }
 
+// Advance a date by whole months without drifting: Jan 31 + 1 month lands on the
+// last day of February, never on March 3. Month-end due dates stay month-end.
+function addMonthsClamped(iso: string, months: number): string {
+  const d = new Date(iso + "T00:00:00");
+  const day = d.getDate();
+  const target = new Date(d.getFullYear(), d.getMonth() + Math.round(months), 1);
+  const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+  target.setDate(Math.min(day, lastDay));
+  return todayISO(target);
+}
+
+// Format alone is not enough: 2026-02-31 matches YYYY-MM-DD but is not a real date.
+function isRealDate(iso: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+  const d = new Date(iso + "T00:00:00");
+  return !isNaN(d.getTime()) && todayISO(d) === iso;
+}
+
 // ---------- rent ----------
 export interface RentFacts {
   annual: number; cheques: number; perCheque: number; monthly: number;
@@ -91,11 +112,11 @@ export function rentFacts(p: Profile, today = todayISO()): RentFacts {
   const out: RentFacts = { annual, cheques, perCheque, monthly: annual / 12, nextDue: null, daysToNext: null, estimated: false, hasRent: annual > 0 };
   if (!annual) return out;
   const step = 12 / cheques;
-  if (p.rent_next_due && /^\d{4}-\d{2}-\d{2}$/.test(p.rent_next_due)) {
+  if (p.rent_next_due && isRealDate(p.rent_next_due)) {
     let d = p.rent_next_due;
     let guard = 0;
     while (daysBetween(today, d) < 0 && guard++ < 24) {
-      const dt = new Date(d + "T00:00:00"); dt.setMonth(dt.getMonth() + step); d = todayISO(dt);
+      d = addMonthsClamped(d, step);
     }
     out.nextDue = d;
   } else {
@@ -129,7 +150,7 @@ export interface MonthFacts {
   rentMonthly: number; remittance: number; billsMonthly: number; fixed: number;
   cashAfterFixed: number; safeLeft: number; buffer: number; dailySafe: number; daysLeft: number;
   categories: CatTotal[]; topMerchants: { merchant: string; total: number; count: number }[];
-  statementIncome: number; txCount: number; hasData: boolean; savingsRate: number;
+  statementIncome: number; salaryIncome: number; txCount: number; hasData: boolean; savingsRate: number;
 }
 
 export function activeMonth(txs: Tx[], today = todayISO()): string {
@@ -140,11 +161,17 @@ export function activeMonth(txs: Tx[], today = todayISO()): string {
 }
 
 export function monthFacts(p: Profile, txs: Tx[], bills: Bill[] = [], today = todayISO()): MonthFacts {
-  const month = activeMonth(txs, today);
+  // Current affordability and the dashboard always use the CURRENT calendar
+  // month: last month's spending must never reduce this month's left-to-spend.
+  // Historical-month selection (activeMonth) is for analytics views only.
+  const month = today.slice(0, 7);
   const rows = txs.filter(t => monthKey(t.date) === month);
   const rent = rentFacts(p, today);
   const statedIncome = Number(p.salary_aed) || 0;
   const statementIncome = rows.filter(isIncome).reduce((s, t) => s + Number(t.amount), 0);
+  // Salary-only inflows, for comparing the statement against the profile salary
+  // without bonuses, freelance income or refunds muddying the check.
+  const salaryIncome = rows.filter(t => isIncome(t) && (normalizeCategory(t.merchant, t.category) === "Salary" || /salary|payroll|wps/i.test(String(t.merchant)))).reduce((s, t) => s + Number(t.amount), 0);
   const byCat: Record<string, number> = {};
   const byMerch: Record<string, { total: number; count: number }> = {};
   let spentTotal = 0, variable = 0, must = 0;
@@ -183,7 +210,7 @@ export function monthFacts(p: Profile, txs: Tx[], bills: Bill[] = [], today = to
   return {
     month, income, statedIncome, spentTotal, variableSpend: variable, mustHaveSpend: must, flexibleSpend: Math.max(0, variable - must), rentMonthly: rent.monthly, remittance, billsMonthly, fixed,
     cashAfterFixed, safeLeft, buffer, dailySafe: Math.max(0, (safeLeft - buffer) / daysLeft), daysLeft, categories, topMerchants,
-    statementIncome, txCount: rows.length, hasData: rows.length > 0, savingsRate: income > 0 ? Math.max(0, safeLeft) / income : 0
+    statementIncome, salaryIncome, txCount: rows.length, hasData: rows.length > 0, savingsRate: income > 0 ? Math.max(0, safeLeft) / income : 0
   };
 }
 
@@ -391,7 +418,7 @@ export function nudges(p: Profile, txs: Tx[], bills: Bill[] = [], today = todayI
   for (const c of f.categories) if (!isMustHave(c.category) && c.over !== undefined && c.over >= 0.2 && c.total > 100) out.push({ tone: "warn", text: `${c.category} is ${Math.round(c.over * 100)}% over plan: ${aed(c.total)} against about ${aed(c.planned || 0)}.` });
   if (f.hasData && f.safeLeft < 0) out.push({ tone: "warn", text: `You are ${aed(-f.safeLeft)} over this month after rent and fixed costs.` });
   else if (f.hasData && f.safeLeft > f.buffer) out.push({ tone: "good", text: `On track: ${aed(f.safeLeft)} left this month, about ${aed(f.dailySafe)} a day.` });
-  if (f.statementIncome > 0 && f.statedIncome > 0 && Math.abs(f.statementIncome - f.statedIncome) / f.statedIncome > 0.1) out.push({ tone: "info", text: `Your statement shows ${aed(f.statementIncome)} coming in, but your profile says ${aed(f.statedIncome)}. Update your profile if it changed.` });
+  if (f.salaryIncome > 0 && f.statedIncome > 0 && Math.abs(f.salaryIncome - f.statedIncome) / f.statedIncome > 0.1) out.push({ tone: "info", text: `Your statement shows ${aed(f.salaryIncome)} in salary, but your profile says ${aed(f.statedIncome)}. Update your profile if your salary changed.` });
   return out.slice(0, 4);
 }
 
